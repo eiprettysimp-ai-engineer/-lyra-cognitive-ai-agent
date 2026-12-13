@@ -35,7 +35,7 @@
 4. Activate (Publish) the workflow.
 
 ## 📸 Visual Proof & Architecture
-![n8n Cognitive Workflow](architecture-workflow.png)
+![n8n Cognitive Workflow](architecture-workflow-lyra.png)
 ![MongoDB Memory & Reflection State](mongodb-memory-state.png)
 
 ---
@@ -77,5 +77,5 @@
 4. Активируйте (Publish) воркфлоу.
 
 ## 📸 Визуальные доказательства и архитектура
-![n8n Cognitive Workflow](architecture-workflow.png)
+![n8n Cognitive Workflow](architecture-workflow-lyra.png)
 ![MongoDB Memory & Reflection State](mongodb-memory-state.png)
