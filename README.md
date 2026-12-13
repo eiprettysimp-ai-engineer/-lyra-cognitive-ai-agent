@@ -1,9 +1,12 @@
-# Lyra 2.0 — Cognitive AI Agent with Multi-Layered Memory & Self-Reflection
+# Lyra 2.0 — Multimodal Cognitive AI Agent with Multi-Layered Memory & Self-Reflection
 
-**Lyra 2.0** is an autonomous, stateful AI agent built on **n8n**, **MongoDB**, and **LLMs (Groq / Gemini)**. Unlike standard stateless chatbots, Lyra maintains human-like multi-layered memory, dynamically evolves her own personality traits and belief weights over time, creates rollback snapshots before self-editing, and proactively initiates conversations.
+**Lyra 2.0** is an autonomous, stateful, multimodal AI agent built on **n8n**, **MongoDB**, and **LLMs (Groq / Gemini)**. Unlike standard stateless chatbots, Lyra perceives both text and images, maintains human-like multi-layered memory, dynamically evolves her own personality traits and belief weights over time, creates rollback snapshots before self-editing, and proactively initiates conversations.
 
 ## 🧠 Core Architecture & Features
 
+* **Multimodal Vision & Model Routing:**
+  * Dynamically detects incoming images via Telegram (`message.photo`), downloads the highest-resolution file, and routes it through a dedicated **Groq Vision Model** before passing the visual context + user caption to the core persona agent.
+  * Optimizes latency (~4s end-to-end) and token usage by separating visual perception from deep personality reasoning, while storing image insights in long-term memory.
 * **Multi-Layered Cognitive Memory (MongoDB):**
   * **Short-Term Memory (`short_term_memory`):** Sliding context window of the last 15 messages with exact ISO timestamps and multi-tenant `chatId` isolation.
   * **Long-Term Episodic Memory (`long_term_memory`):** Automatically extracts key facts and episodes from conversations, assigning semantic tags and importance scores (`0.0–1.0`).
@@ -20,9 +23,9 @@
   * Fault-tolerant memory persistence independent of delivery status.
 
 ## 🛠 Tech Stack
-* **Orchestration:** n8n (35-node dual-pipeline workflow)
+* **Orchestration:** n8n (38-node dual-pipeline multimodal workflow)
 * **Database:** MongoDB Atlas (Aggregation pipelines, multi-collection state management)
-* **LLMs:** Groq (`openai/gpt-oss-120b` / `llama-3.3-70b`), Google Gemini API
+* **LLMs & Vision:** Groq (`openai/gpt-oss-120b`, `llama-4-scout` Vision), Google Gemini API
 * **Interface:** Telegram Bot API
 
 ## 🚀 Quick Setup
@@ -37,12 +40,15 @@
 
 ---
 
-## 🇷🇺 Lyra 2.0 — Когнитивный ИИ-агент с многоуровневой памятью и саморефлексией
+## 🇷🇺 Lyra 2.0 — Мультимодальный когнитивный ИИ-агент с многоуровневой памятью и саморефлексией
 
-**Lyra 2.0** — это автономный ИИ-агент с сохранением состояния (stateful), построенный на стеке **n8n**, **MongoDB** и **LLM (Groq / Gemini)**. В отличие от обычных чат-ботов, которые забывают контекст, Лира обладает многоуровневой человекоподобной памятью, со временем самостоятельно меняет черты своей личности и веса убеждений, создаёт точки отката перед саморедактированием и способна сама инициировать диалог.
+**Lyra 2.0** — это автономный мультимодальный ИИ-агент с сохранением состояния (stateful), построенный на стеке **n8n**, **MongoDB** и **LLM (Groq / Gemini)**. В отличие от обычных чат-ботов, Лира воспринимает не только текст, но и фотографии, обладает многоуровневой человекоподобной памятью, со временем самостоятельно меняет черты своей личности и веса убеждений, создаёт точки отката перед саморедактированием и способна сама инициировать диалог.
 
 ### 🧠 Архитектура и ключевые возможности
 
+* **Мультимодальное зрение и маршрутизация моделей (Vision & Model Routing):**
+  * Автоматически определяет входящие фотографии в Telegram (`message.photo`), загружает файл в максимальном разрешении и пропускает его через специализированную **Vision-модель (Groq Vision)**, передавая визуальное описание вместе с подписью пользователя основному агенту.
+  * Обеспечивает высокую скорость ответа (~4 секунды на весь цикл) и экономию токенов за счёт разделения ролей: одна модель отвечает за распознавание изображений, а другая — за характер и глубокий контекст, сохраняя увиденное в долговременную память.
 * **Многоуровневая когнитивная память (MongoDB):**
   * **Кратковременная память (`short_term_memory`):** скользящее контекстное окно из последних 15 сообщений с точными временными метками (ISO timestamps) и изоляцией пользователей по `chatId`.
   * **Долговременная эпизодическая память (`long_term_memory`):** автоматически извлекает ключевые факты и эпизоды из диалогов, присваивая им семантические теги и оценку важности (`0.0–1.0`).
@@ -59,9 +65,9 @@
   * Отказоустойчивое сохранение ответов в память независимо от статуса доставки сообщения в мессенджер.
 
 ### 🛠 Технологический стек
-* **Оркестрация:** n8n (двухпоточный воркфлоу из 35 узлов)
+* **Оркестрация:** n8n (двухпоточный мультимодальный воркфлоу из 38 узлов)
 * **База данных:** MongoDB Atlas (агрегирующие пайплайны, управление состоянием в нескольких коллекциях)
-* **Языковые модели (LLM):** Groq (`openai/gpt-oss-120b` / `llama-3.3-70b`), Google Gemini API
+* **Языковые модели и зрение (LLM & Vision):** Groq (`openai/gpt-oss-120b`, `llama-4-scout` Vision), Google Gemini API
 * **Интерфейс:** Telegram Bot API
 
 ### 🚀 Быстрый запуск
@@ -69,7 +75,7 @@
 2. Подключите свои учётные данные (Credentials) для **Telegram Bot API**, **MongoDB Atlas** и **Groq / Gemini**.
 3. Создайте в MongoDB базу данных с именем `lyra_memory` (коллекции `short_term_memory`, `long_term_memory`, `personality_state` и `changelog` наполнятся автоматически).
 4. Активируйте (Publish) воркфлоу.
-## 📸 Визуальные пруфы & Архитектура
+
+## 📸 Визуальные доказательства и архитектура
 ![n8n Cognitive Workflow](architecture-workflow.png)
 ![MongoDB Memory & Reflection State](mongodb-memory-state.png)
-
