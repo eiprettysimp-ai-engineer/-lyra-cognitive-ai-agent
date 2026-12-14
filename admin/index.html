@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101619">
+  <title>Lyra Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: '#101619', panel: '#172126', raised: '#202c32', line: '#2b3a40',
+            muted: '#91a2a9', teal: '#4dd6b3', 'teal-deep': '#153e38', coral: '#ff8b76'
+          },
+          fontFamily: { sans: ['Manrope', 'Arial', 'sans-serif'] },
+          boxShadow: { glow: '0 12px 40px rgba(0,0,0,.24)' }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; background: #101619; color: #e7eff0; }
+    button, input, textarea, select { font: inherit; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid #4dd6b3; outline-offset: 2px; }
+    .app-grid { background-image: radial-gradient(rgba(138,172,174,.08) .7px, transparent .7px); background-size: 19px 19px; }
+    .nav-button[aria-current="page"] { color: #4dd6b3; background: rgba(77,214,179,.1); }
+    .nav-button[aria-current="page"]::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: #4dd6b3; }
+    .mobile-nav .nav-button[aria-current="page"]::before { left: 50%; top: 0; bottom: auto; width: 22px; height: 2px; transform: translateX(-50%); border-radius: 0 0 3px 3px; }
+    .field { width: 100%; background: #101619; border: 1px solid #2b3a40; border-radius: 8px; padding: 11px 12px; color: #e7eff0; }
+    .field::placeholder { color: #687a81; }
+    .field:focus { border-color: #4dd6b3; outline: none; }
+    .range { accent-color: #4dd6b3; }
+    .scrollbar-thin { scrollbar-width: thin; scrollbar-color: #34464c transparent; }
+    .toast { animation: toast-in .18s ease-out; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body class="font-sans antialiased">
+  <div id="toast-region" class="fixed right-4 top-4 z-[70] flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2" aria-live="polite"></div>
+
+  <main id="connect-screen" class="app-grid flex min-h-screen items-center justify-center px-4 py-10">
+    <section class="w-full max-w-[440px] rounded-xl border border-line bg-panel/95 p-6 shadow-glow sm:p-8">
+      <div class="mb-8 flex items-center gap-3">
+        <div class="grid h-12 w-12 place-items-center rounded-xl bg-teal text-ink"><i data-lucide="orbit" class="h-6 w-6"></i></div>
+        <div><p class="text-xs font-bold uppercase tracking-[.15em] text-teal">Lyra 2.0</p><h1 class="text-2xl font-extrabold">Панель управления</h1></div>
+      </div>
+      <p class="mb-6 text-sm leading-6 text-muted">Подключитесь к защищённому Lyra Admin API, чтобы просматривать пользователей, личность агента и долговременную память.</p>
+      <form id="connect-form" class="space-y-4">
+        <label class="block space-y-2"><span class="text-sm font-semibold">n8n Base URL</span><input id="base-url" class="field" type="url" placeholder="https://n8n.cloud" autocomplete="url" required></label>
+        <label class="block space-y-2"><span class="text-sm font-semibold">Admin Secret</span><input id="admin-secret" class="field" type="password" placeholder="x-admin-secret" autocomplete="current-password" required></label>
+        <p id="connect-error" class="hidden rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral"></p>
+        <button id="connect-submit" class="flex w-full items-center justify-center gap-2 rounded-lg bg-teal px-4 py-3 font-extrabold text-ink transition hover:bg-[#70e4c5] disabled:cursor-wait disabled:opacity-60" type="submit"><i data-lucide="plug-zap" class="h-4 w-4"></i><span>Подключиться</span></button>
+      </form>
+      <p class="mt-5 text-xs leading-5 text-muted">Адрес и секрет хранятся в localStorage этого браузера. Все запросы отправляются напрямую в ваш n8n.</p>
+    </section>
+  </main>
+
+  <div id="dashboard" class="hidden min-h-screen">
+    <header class="sticky top-0 z-30 border-b border-line bg-ink/95 backdrop-blur">
+      <div class="mx-auto flex h-[68px] max-w-[1480px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div class="flex min-w-0 items-center gap-3">
+          <div class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal text-ink"><i data-lucide="orbit" class="h-5 w-5"></i></div>
+          <div class="min-w-0"><p class="text-sm font-extrabold">Lyra <span class="text-teal">Admin</span></p><p id="connection-label" class="max-w-[42vw] truncate text-xs text-muted"></p></div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="sync-state" class="hidden items-center gap-1.5 text-xs text-muted sm:flex"><span class="h-2 w-2 rounded-full bg-teal"></span>Подключено</span>
+          <button id="refresh-button" class="grid h-9 w-9 place-items-center rounded-lg border border-line text-muted transition hover:border-teal hover:text-teal" type="button" title="Обновить данные" aria-label="Обновить данные"><i data-lucide="refresh-cw" class="h-4 w-4"></i></button>
+          <button id="disconnect-button" class="grid h-9 w-9 place-items-center rounded-lg border border-line text-muted transition hover:border-coral hover:text-coral" type="button" title="Отключиться" aria-label="Отключиться"><i data-lucide="log-out" class="h-4 w-4"></i></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="mx-auto flex max-w-[1480px]">
+      <aside class="hidden w-[228px] shrink-0 border-r border-line px-3 py-6 lg:block">
+        <p class="px-3 pb-3 text-[10px] font-extrabold uppercase tracking-[.16em] text-muted">Управление</p>
+        <nav id="desktop-nav" class="space-y-1" aria-label="Основная навигация"></nav>
+        <div class="mt-8 rounded-lg border border-line bg-panel p-3">
+          <p class="text-xs font-semibold text-muted">Текущий пользователь</p>
+          <div id="selected-user-chip" class="mt-2"></div>
+        </div>
+      </aside>
+
+      <div class="min-w-0 flex-1 pb-24 lg:pb-8">
+        <section class="border-b border-line px-4 py-5 sm:px-6 lg:px-8">
+          <div class="mx-auto flex max-w-[1120px] flex-wrap items-end justify-between gap-4">
+            <div><p id="page-eyebrow" class="mb-1 text-[10px] font-extrabold uppercase tracking-[.17em] text-teal">Обзор</p><h2 id="page-title" class="text-2xl font-extrabold sm:text-[28px]">Пользователи</h2><p id="page-description" class="mt-1 max-w-2xl text-sm text-muted">Состояние и активность пользователей Lyra.</p></div>
+            <div id="selected-filter" class="hidden items-center gap-2 rounded-lg border border-teal/30 bg-teal/10 px-3 py-2 text-xs text-teal"></div>
+          </div>
+        </section>
+
+        <div class="mx-auto max-w-[1120px] px-4 py-6 sm:px-6 lg:px-8">
+          <div id="api-error" class="mb-5 hidden rounded-lg border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral" role="alert"></div>
+          <section id="tab-users" class="tab-panel space-y-5"></section>
+          <section id="tab-personality" class="tab-panel hidden space-y-5"></section>
+          <section id="tab-memory" class="tab-panel hidden space-y-5"></section>
+          <section id="tab-settings" class="tab-panel hidden space-y-5"></section>
+        </div>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Основная навигация"></nav>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_URL = 'lyraAdmin.baseUrl';
+      const STORAGE_SECRET = 'lyraAdmin.adminSecret';
+      const tabs = [
+        { id: 'users', title: 'Пользователи', eyebrow: 'Управление', description: 'Состояние и активность пользователей Lyra.', icon: 'users-round', short: 'Люди' },
+        { id: 'personality', title: 'Личность и Откат', eyebrow: 'Эволюция', description: 'Черты, убеждения, мечты и контроль версий личности.', icon: 'brain-circuit', short: 'Личность' },
+        { id: 'memory', title: 'Память', eyebrow: 'Контекст', description: 'Долговременные факты, сохранённые в памяти Lyra.', icon: 'database', short: 'Память' },
+        { id: 'settings', title: 'Настройки и Деплой', eyebrow: 'Конфигурация', description: 'Параметры агента и развёртывание в новый n8n.', icon: 'sliders-horizontal', short: 'Настройки' }
+      ];
+      const state = { baseUrl: '', secret: '', data: {}, selectedChatId: '', activeTab: 'users', memoryQuery: '', busy: false };
+      const byId = (id) => document.getElementById(id);
+      const asArray = (value) => Array.isArray(value) ? value : [];
+      const obj = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+      const safeDate = (value) => {
+        if (!value) return 'Дата не указана';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+      };
+      const formatNumber = (value) => Number.isFinite(Number(value)) ? new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Number(value)) : '—';
+      const getUsers = () => asArray(state.data.users);
+      const getChatId = (user) => String(user?.chatId ?? user?._id ?? user?.id ?? '');
+      const getUserModel = (user) => {
+        const model = user?.userModel;
+        return Array.isArray(model) ? obj(model[0]) : obj(model);
+      };
+      const getUserName = (user) => {
+        const model = getUserModel(user);
+        return model.preferredName || user?.preferredName || user?.firstName || model.firstName || user?.name || `Пользователь ${getChatId(user) || 'без ID'}`;
+      };
+      const getUserTraits = (user) => {
+        const model = getUserModel(user);
+        const directTraits = obj(user?.traits || user?.tags || user?.personality?.tags || model.traits || model.tags);
+        if (Object.keys(directTraits).length) return directTraits;
+        const matchingState = asArray(state.data.personality_state)
+          .filter((item) => String(item.chatId ?? '') === getChatId(user))
+          .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))[0];
+        return obj(matchingState?.tags);
+      };
+      const getCurrentUser = () => getUsers().find((user) => getChatId(user) === state.selectedChatId) || null;
+      const getPersonality = () => {
+        const user = getCurrentUser();
+        const personalityList = asArray(state.data.personality_state);
+        const match = personalityList.filter((item) => String(item.chatId ?? '') === state.selectedChatId).sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))[0];
+        return obj(match || user?.personality_state || user?.personalityState || getUserModel(user).personality || user);
+      };
+      const getScopedRows = (key) => {
+        const rows = asArray(state.data[key]);
+        return state.selectedChatId ? rows.filter((item) => String(item.chatId ?? '') === state.selectedChatId) : rows;
+      };
+      const showToast = (message, kind = 'success') => {
+        const tone = kind === 'error' ? 'border-coral/40 bg-[#38231f] text-[#ffb0a1]' : 'border-teal/30 bg-[#19332f] text-[#9bf0d8]';
+        const toast = document.createElement('div');
+        toast.className = `toast rounded-lg border px-4 py-3 text-sm shadow-glow ${tone}`;
+        toast.textContent = message;
+        byId('toast-region').append(toast);
+        setTimeout(() => toast.remove(), 4200);
+      };
+      const renderIcons = () => { if (window.lucide) window.lucide.createIcons(); };
+      const showApiError = (message = '') => {
+        const box = byId('api-error');
+        box.textContent = message;
+        box.classList.toggle('hidden', !message);
+      };
+
+      async function apiRequest(path, options = {}) {
+        const headers = new Headers(options.headers || {});
+        headers.set('x-admin-secret', state.secret);
+        if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+        let response;
+        try {
+          response = await fetch(`${state.baseUrl}${path}`, { ...options, headers, mode: 'cors' });
+        } catch (error) {
+          throw new Error(`Не удалось связаться с Admin API: ${error.message}. Проверьте URL, CORS и доступность webhook.`);
+        }
+        const contentType = response.headers.get('content-type') || '';
+        let result = null;
+        if (contentType.includes('application/json')) result = await response.json().catch(() => null);
+        else result = await response.text().catch(() => '');
+        if (!response.ok) {
+          const message = typeof result === 'string' ? result : result?.message || result?.error || '';
+          throw new Error(message || `Admin API вернул HTTP ${response.status}`);
+        }
+        return result;
+      }
+
+      async function loadDashboard({ quiet = false } = {}) {
+        if (!quiet) showApiError('');
+        try {
+          const result = await apiRequest('/webhook/lyra-admin/dashboard');
+          state.data = obj(result?.data || result);
+          if (state.selectedChatId && !getUsers().some((user) => getChatId(user) === state.selectedChatId)) state.selectedChatId = '';
+          renderAll();
+          if (!quiet) showToast('Данные Lyra обновлены');
+          return true;
+        } catch (error) {
+          if (!quiet) showApiError(error.message);
+          throw error;
+        }
+      }
+
+      function connectView() {
+        byId('connect-screen').classList.remove('hidden');
+        byId('dashboard').classList.add('hidden');
+      }
+      function dashboardView() {
+        byId('connect-screen').classList.add('hidden');
+        byId('dashboard').classList.remove('hidden');
+        byId('connection-label').textContent = state.baseUrl.replace(/^https?:\/\//, '');
+      }
+
+      function navMarkup(tab, mobile) {
+        return `<button type="button" class="nav-button relative flex ${mobile ? 'min-h-[60px] flex-col items-center justify-center gap-1 px-1 text-[10px]' : 'w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm'} font-bold text-muted transition hover:bg-raised hover:text-white" data-tab="${tab.id}" aria-current="${state.activeTab === tab.id ? 'page' : 'false'}"><i data-lucide="${tab.icon}" class="h-5 w-5 shrink-0"></i><span>${mobile ? tab.short : tab.title}</span></button>`;
+      }
+      function renderNavigation() {
+        byId('desktop-nav').innerHTML = tabs.map((tab) => navMarkup(tab, false)).join('');
+        byId('mobile-nav').innerHTML = tabs.map((tab) => navMarkup(tab, true)).join('');
+        document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => setTab(button.dataset.tab)));
+        const tab = tabs.find((item) => item.id === state.activeTab) || tabs[0];
+        byId('page-eyebrow').textContent = tab.eyebrow;
+        byId('page-title').textContent = tab.title;
+        byId('page-description').textContent = tab.description;
+        document.querySelectorAll('.tab-panel').forEach((panel) => panel.classList.toggle('hidden', panel.id !== `tab-${state.activeTab}`));
+      }
+      function setTab(id) {
+        state.activeTab = tabs.some((tab) => tab.id === id) ? id : 'users';
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      function selectUser(chatId) {
+        state.selectedChatId = chatId === state.selectedChatId ? '' : chatId;
+        renderAll();
+      }
+      function renderSelectedFilter() {
+        const user = getCurrentUser();
+        const holder = byId('selected-filter');
+        const chip = byId('selected-user-chip');
+        if (user) {
+          holder.classList.remove('hidden');
+          holder.classList.add('flex');
+          holder.innerHTML = `<span>Фильтр: <strong>${escapeHtml(getUserName(user))}</strong> · ${escapeHtml(state.selectedChatId)}</span><button type="button" class="ml-1 rounded p-1 hover:bg-teal/20" data-clear-user title="Сбросить фильтр" aria-label="Сбросить фильтр"><i data-lucide="x" class="h-3.5 w-3.5"></i></button>`;
+          chip.innerHTML = `<button type="button" class="w-full truncate text-left text-sm font-bold text-teal hover:underline" data-clear-user>${escapeHtml(getUserName(user))} <span class="font-normal text-muted">×</span></button><p class="mt-1 truncate font-mono text-[10px] text-muted">${escapeHtml(state.selectedChatId)}</p>`;
+        } else {
+          holder.classList.add('hidden');
+          holder.classList.remove('flex');
+          chip.innerHTML = `<p class="text-sm text-muted">Все пользователи</p><p class="mt-1 text-[10px] text-muted">Выберите карточку, чтобы отфильтровать данные</p>`;
+        }
+        document.querySelectorAll('[data-clear-user]').forEach((button) => button.addEventListener('click', () => { state.selectedChatId = ''; renderAll(); }));
+      }
+
+      function metric(label, value, icon, accent = 'text-teal') {
+        return `<div class="rounded-lg border border-line bg-panel p-4"><div class="flex items-center justify-between text-xs font-semibold text-muted"><span>${label}</span><i data-lucide="${icon}" class="h-4 w-4 ${accent}"></i></div><p class="mt-3 text-2xl font-extrabold text-white">${value}</p></div>`;
+      }
+      function renderUsers() {
+        const users = getUsers();
+        const selected = getCurrentUser();
+        const container = byId('tab-users');
+        const totalMemories = asArray(state.data.long_term_memory).length;
+        const totalChanges = asArray(state.data.changelog).length;
+        const cards = users.length ? users.map((user) => {
+          const chatId = getChatId(user);
+          const model = getUserModel(user);
+          const traits = getUserTraits(user);
+          const interests = asArray(user.interests || model.interests);
+          const username = user.username || model.username || '';
+          const bio = user.bio || model.bio || '';
+          const lastSeen = user.lastSeen || user.timestamp || model.lastSeen;
+          const active = chatId && chatId === state.selectedChatId;
+          const visibleTraits = Object.entries(traits).slice(0, 4);
+          return `<article class="cursor-pointer rounded-xl border ${active ? 'border-teal/60 bg-[#172824]' : 'border-line bg-panel'} p-4 transition hover:border-teal/40" data-user-card="${escapeHtml(chatId)}" tabindex="0" role="button" aria-pressed="${Boolean(active)}">
+            <div class="flex items-start justify-between gap-3"><div class="flex min-w-0 items-center gap-3"><div class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised text-sm font-extrabold text-teal">${escapeHtml(getUserName(user).slice(0, 1).toUpperCase())}</div><div class="min-w-0"><h3 class="truncate font-extrabold text-white">${escapeHtml(getUserName(user))}</h3><p class="mt-0.5 truncate text-xs text-muted">${username ? `@${escapeHtml(username.replace(/^@/, ''))} · ` : ''}<span class="font-mono">${escapeHtml(chatId || 'chatId не задан')}</span></p></div></div><span class="mt-1 h-2 w-2 shrink-0 rounded-full ${active ? 'bg-teal' : 'bg-[#70828a]'}"></span></div>
+            <p class="mt-4 text-xs text-muted">Последняя активность <span class="text-[#d3dfe1]">${escapeHtml(safeDate(lastSeen))}</span></p>
+            ${visibleTraits.length ? `<div class="mt-4 flex flex-wrap gap-1.5">${visibleTraits.map(([name, weight]) => `<span class="rounded-md border border-line bg-ink px-2 py-1 text-[10px] text-[#b8c7cb]">${escapeHtml(name)} <b class="text-teal">${escapeHtml(formatNumber(weight))}</b></span>`).join('')}</div>` : ''}
+            ${interests.length ? `<div class="mt-3 flex flex-wrap gap-1.5">${interests.slice(0, 5).map((tag) => `<span class="rounded-md bg-teal/10 px-2 py-1 text-[10px] font-semibold text-teal">${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
+            ${bio ? `<p class="mt-3 line-clamp-2 text-xs leading-5 text-muted">${escapeHtml(bio)}</p>` : ''}
+            <p class="mt-4 border-t border-line pt-3 text-[10px] font-bold uppercase tracking-[.12em] ${active ? 'text-teal' : 'text-muted'}">${active ? 'Выбран для фильтра' : 'Нажмите, чтобы выбрать'}</p>
+          </article>`;
+        }).join('') : emptyState('users-round', 'Пользователи не найдены', 'Проверьте, что dashboard endpoint возвращает массив data.users.');
+        container.innerHTML = `<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">${metric('Пользователи', formatNumber(users.length), 'users-round')}${metric('Факты памяти', formatNumber(totalMemories), 'database', 'text-[#80b7ff]')}${metric('Снимки личности', formatNumber(totalChanges), 'history', 'text-[#ffc16d]')}</div>
+          <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-extrabold">Все пользователи</h3><p class="mt-1 text-xs text-muted">${selected ? 'Повторное нажатие снимет фильтр.' : 'Выберите пользователя для фильтрации личности и памяти.'}</p></div><span class="rounded-md border border-line px-2.5 py-1.5 text-xs text-muted">${users.length} записей</span></div>
+          <div class="grid gap-3 md:grid-cols-2">${cards}</div>`;
+        container.querySelectorAll('[data-user-card]').forEach((card) => {
+          const activate = () => selectUser(card.dataset.userCard);
+          card.addEventListener('click', activate);
+          card.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(); } });
+        });
+      }
+
+      function emptyState(icon, title, detail) {
+        return `<div class="col-span-full rounded-xl border border-dashed border-line bg-panel/50 px-5 py-10 text-center"><i data-lucide="${icon}" class="mx-auto h-7 w-7 text-muted"></i><h3 class="mt-3 font-bold">${title}</h3><p class="mx-auto mt-1 max-w-md text-sm text-muted">${detail}</p></div>`;
+      }
+      function listItems(items, icon, emptyLabel) {
+        const list = asArray(items);
+        if (!list.length) return `<p class="text-sm text-muted">${emptyLabel}</p>`;
+        return `<ul class="space-y-2">${list.map((item) => {
+          const text = typeof item === 'string' ? item : item?.text || item?.belief || item?.dream || JSON.stringify(item);
+          return `<li class="flex gap-2 text-sm leading-6 text-[#cbd7d9]"><i data-lucide="${icon}" class="mt-1 h-4 w-4 shrink-0 text-teal"></i><span>${escapeHtml(text)}</span></li>`;
+        }).join('')}</ul>`;
+      }
+      function renderPersonality() {
+        const container = byId('tab-personality');
+        if (!state.selectedChatId) {
+          container.innerHTML = emptyState('user-round', 'Выберите пользователя', 'Откройте вкладку «Пользователи» и выберите chatId, чтобы посмотреть личность и историю изменений.');
+          return;
+        }
+        const personality = getPersonality();
+        const tags = obj(personality.tags || personality.traits);
+        const beliefs = personality.beliefs;
+        const dreams = personality.dreams;
+        const entries = getScopedRows('changelog').sort((a, b) => new Date(b.timestamp || b.createdAt || 0) - new Date(a.timestamp || a.createdAt || 0));
+        const tagRows = Object.entries(tags).length ? Object.entries(tags).sort((a, b) => Number(b[1]) - Number(a[1])).map(([tag, value]) => {
+          const score = Math.max(0, Math.min(1, Number(value) || 0));
+          return `<div class="grid grid-cols-[minmax(90px,130px)_1fr_42px] items-center gap-3"><span class="truncate text-xs font-semibold text-[#c7d4d7]">${escapeHtml(tag)}</span><div class="h-2 overflow-hidden rounded-full bg-ink"><div class="h-full rounded-full bg-teal transition-all" style="width:${score * 100}%"></div></div><span class="text-right font-mono text-xs text-teal">${score.toFixed(2)}</span></div>`;
+        }).join('') : '<p class="text-sm text-muted">У пользователя пока нет весов тегов.</p>';
+        const changelog = entries.length ? entries.map((entry) => `<article class="relative border-l border-line pb-5 pl-5 last:pb-0"><span class="absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full border-2 border-ink bg-teal"></span><div class="flex flex-wrap items-center justify-between gap-2"><time class="text-xs text-muted">${escapeHtml(safeDate(entry.timestamp || entry.createdAt))}</time><button type="button" class="rollback-button inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-xs font-bold text-[#d3dfe1] transition hover:border-coral hover:text-coral" data-id="${escapeHtml(entry._id || '')}"><i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>Откатить до этой версии</button></div><p class="mt-2 text-sm leading-6 text-[#cbd7d9]">${escapeHtml(entry.diffSummary || entry.summary || 'Снимок состояния личности')}</p></article>`).join('') : '<p class="text-sm text-muted">Для этого пользователя пока нет снимков в changelog.</p>';
+        container.innerHTML = `<div class="grid gap-4 lg:grid-cols-2"><section class="rounded-xl border border-line bg-panel p-5"><div class="mb-5 flex items-center justify-between"><div><h3 class="font-extrabold">Веса личности</h3><p class="mt-1 font-mono text-[10px] text-muted">chatId: ${escapeHtml(state.selectedChatId)}</p></div><i data-lucide="chart-no-axes-column-increasing" class="h-5 w-5 text-teal"></i></div><div class="space-y-4">${tagRows}</div></section>
+          <section class="grid gap-4"><div class="rounded-xl border border-line bg-panel p-5"><h3 class="mb-4 flex items-center gap-2 font-extrabold"><i data-lucide="lightbulb" class="h-4 w-4 text-[#ffc16d]"></i>Убеждения</h3>${listItems(beliefs, 'circle-check', 'Список убеждений пуст.')}</div><div class="rounded-xl border border-line bg-panel p-5"><h3 class="mb-4 flex items-center gap-2 font-extrabold"><i data-lucide="sparkles" class="h-4 w-4 text-[#80b7ff]"></i>Мечты</h3>${listItems(dreams, 'telescope', 'Список мечт пуст.')}</div></section></div>
+          <section class="rounded-xl border border-line bg-panel p-5"><div class="mb-5 flex items-center justify-between gap-3"><div><h3 class="font-extrabold">История изменений</h3><p class="mt-1 text-xs text-muted">Откат создаст запрос к Admin API для выбранного пользователя.</p></div><span class="rounded-md bg-raised px-2 py-1 text-xs text-muted">${entries.length} снимков</span></div><div class="ml-1">${changelog}</div></section>`;
+        container.querySelectorAll('.rollback-button').forEach((button) => button.addEventListener('click', async () => {
+          if (!button.dataset.id) return showToast('У снимка отсутствует _id', 'error');
+          if (!window.confirm('Откатить личность до выбранной версии?')) return;
+          button.disabled = true;
+          try {
+            await apiRequest('/webhook/lyra-admin/rollback', { method: 'POST', body: JSON.stringify({ changelogId: button.dataset.id }) });
+            await loadDashboard({ quiet: true });
+            showToast('Личность восстановлена из снимка');
+          } catch (error) { showToast(error.message, 'error'); button.disabled = false; }
+        }));
+      }
+
+      function renderMemory() {
+        const container = byId('tab-memory');
+        if (!state.selectedChatId) {
+          container.innerHTML = emptyState('user-round', 'Выберите пользователя', 'Долговременная память изолирована по chatId. Выберите пользователя на первой вкладке.');
+          return;
+        }
+        const query = state.memoryQuery.trim().toLocaleLowerCase('ru');
+        const memories = getScopedRows('long_term_memory').filter((item) => String(item.fact || '').toLocaleLowerCase('ru').includes(query) || asArray(item.tags).some((tag) => String(tag).toLocaleLowerCase('ru').includes(query))).sort((a, b) => Number(b.importance || 0) - Number(a.importance || 0));
+        const rows = memories.length ? memories.map((item) => `<article class="flex flex-col gap-4 rounded-xl border border-line bg-panel p-4 sm:flex-row sm:items-start sm:justify-between"><div class="min-w-0 flex-1"><p class="text-sm leading-6 text-[#dce6e8]">${escapeHtml(item.fact || 'Факт без текста')}</p><div class="mt-3 flex flex-wrap items-center gap-2">${asArray(item.tags).map((tag) => `<span class="rounded-md bg-[#203a38] px-2 py-1 text-[10px] font-bold text-teal">${escapeHtml(tag)}</span>`).join('')}<span class="rounded-md bg-raised px-2 py-1 text-[10px] text-muted">Важность <b class="text-[#dce6e8]">${escapeHtml(formatNumber(item.importance))}</b></span><time class="text-[10px] text-muted">${escapeHtml(safeDate(item.timestamp || item.createdAt))}</time></div></div><button type="button" class="delete-memory inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-line px-3 py-2 text-xs font-bold text-muted transition hover:border-coral hover:text-coral" data-id="${escapeHtml(item._id || '')}"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Удалить</button></article>`).join('') : emptyState('search-x', query ? 'Совпадений нет' : 'Память пуста', query ? 'Измените поисковый запрос.' : 'Для выбранного пользователя пока не сохранено фактов.');
+        container.innerHTML = `<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h3 class="font-extrabold">Долговременная память</h3><p class="mt-1 font-mono text-[10px] text-muted">chatId: ${escapeHtml(state.selectedChatId)} · ${getScopedRows('long_term_memory').length} фактов</p></div><label class="relative block w-full sm:max-w-[320px]"><i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"></i><input id="memory-search" class="field pl-9" type="search" placeholder="Поиск по фактам и тегам" value="${escapeHtml(state.memoryQuery)}"></label></div><div class="space-y-3">${rows}</div>`;
+        byId('memory-search').addEventListener('input', (event) => { state.memoryQuery = event.target.value; renderMemory(); const input = byId('memory-search'); input.focus(); input.setSelectionRange(input.value.length, input.value.length); });
+        container.querySelectorAll('.delete-memory').forEach((button) => button.addEventListener('click', async () => {
+          if (!button.dataset.id) return showToast('У записи памяти отсутствует _id', 'error');
+          if (!window.confirm('Удалить этот факт из долговременной памяти?')) return;
+          button.disabled = true;
+          try {
+            await apiRequest('/webhook/lyra-admin/memory-delete', { method: 'POST', body: JSON.stringify({ memoryId: button.dataset.id }) });
+            await loadDashboard({ quiet: true });
+            showToast('Факт удалён');
+          } catch (error) { showToast(error.message, 'error'); button.disabled = false; }
+        }));
+      }
+
+      function getSettings() { return obj(state.data.bot_settings); }
+      function renderSettings() {
+        const settings = getSettings();
+        const container = byId('tab-settings');
+        container.innerHTML = `<section class="rounded-xl border border-line bg-panel p-5 sm:p-6"><div class="mb-5"><h3 class="font-extrabold">Параметры агента</h3><p class="mt-1 text-xs text-muted">Значения сохраняются в bot_settings через Admin API.</p></div><form id="settings-form" class="space-y-4">
+          <label class="block space-y-2"><span class="text-sm font-semibold">System Prompt</span><textarea id="setting-system-prompt" class="field min-h-[150px] resize-y leading-6" placeholder="Системная инструкция для Lyra">${escapeHtml(settings.systemPrompt || '')}</textarea></label>
+          <div class="grid gap-4 sm:grid-cols-2"><label class="block space-y-2"><span class="text-sm font-semibold">Reflection Interval</span><span class="block text-xs text-muted">Количество сообщений между циклами рефлексии</span><input id="setting-reflection" class="field" type="number" min="1" step="1" value="${escapeHtml(settings.reflectionInterval ?? 15)}"></label>
+          <label class="block space-y-2"><span class="flex items-center justify-between text-sm font-semibold"><span>Vector Threshold</span><output id="vector-output" class="font-mono text-teal">${Number(settings.vectorThreshold ?? 0.7).toFixed(2)}</output></span><span class="block text-xs text-muted">Порог релевантности векторного поиска</span><input id="setting-vector" class="range mt-3 w-full" type="range" min="0" max="1" step="0.01" value="${escapeHtml(settings.vectorThreshold ?? 0.7)}"></label></div>
+          <label class="block space-y-2"><span class="text-sm font-semibold">Новый Admin Secret</span><input id="setting-admin-secret" class="field" type="password" autocomplete="new-password" placeholder="Оставьте пустым, чтобы не менять"></label>
+          <div class="flex flex-wrap items-center gap-3 border-t border-line pt-4"><button id="save-settings" class="inline-flex items-center gap-2 rounded-lg bg-teal px-4 py-2.5 text-sm font-extrabold text-ink transition hover:bg-[#70e4c5]" type="submit"><i data-lucide="save" class="h-4 w-4"></i>Сохранить настройки</button><span class="text-xs text-muted">Секрет после сохранения потребуется сохранить в подключении заново.</span></div>
+        </form></section>
+        <section class="rounded-xl border border-line bg-panel p-5 sm:p-6"><div class="mb-5 flex items-start gap-3"><div class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#203a38] text-teal"><i data-lucide="rocket" class="h-5 w-5"></i></div><div><h3 class="font-extrabold">Быстрый деплой в новый n8n</h3><p class="mt-1 text-xs leading-5 text-muted">Setup Wizard создаёт n8n credentials и импортирует JSON workflow через публичный n8n REST API.</p></div></div>
+          <div class="mb-5 rounded-lg border border-[#62502d] bg-[#2c281d] px-3 py-2.5 text-xs leading-5 text-[#e2c98f]">Для n8n API нужен API Key с правом управления credentials и workflows. Браузер должен иметь CORS-доступ к вашему n8n. Секреты передаются напрямую в n8n и не сохраняются этой страницей.</div>
+          <form id="setup-form" class="space-y-4">
+            <div class="grid gap-4 sm:grid-cols-2"><label class="block space-y-2"><span class="text-sm font-semibold">n8n URL</span><input id="setup-url" class="field" type="url" placeholder="https://n8n.example.com" required></label><label class="block space-y-2"><span class="text-sm font-semibold">n8n API Key</span><input id="setup-api-key" class="field" type="password" autocomplete="off" placeholder="n8n_api_…" required></label></div>
+            <div class="grid gap-4 sm:grid-cols-2"><label class="block space-y-2"><span class="text-sm font-semibold">Telegram Bot Token</span><input id="setup-telegram" class="field" type="password" autocomplete="off" required></label><label class="block space-y-2"><span class="text-sm font-semibold">Groq API Key</span><input id="setup-groq" class="field" type="password" autocomplete="off" required></label><label class="block space-y-2"><span class="text-sm font-semibold">Gemini API Key</span><input id="setup-gemini" class="field" type="password" autocomplete="off" required></label><label class="block space-y-2"><span class="text-sm font-semibold">MongoDB Connection String</span><input id="setup-mongo" class="field" type="password" autocomplete="off" placeholder="mongodb+srv://…" required></label></div>
+            <label class="block space-y-2"><span class="text-sm font-semibold">Lyra workflow JSON</span><input id="setup-workflow-file" class="field file:mr-3 file:rounded-md file:border-0 file:bg-raised file:px-3 file:py-2 file:text-xs file:font-bold file:text-white" type="file" accept="application/json,.json"><span class="block text-xs text-muted">Загрузите файл Lyra 2.0.json или оставьте пустым, если он доступен рядом с этой страницей.</span></label>
+            <div class="flex flex-wrap items-center gap-3 border-t border-line pt-4"><button id="setup-submit" class="inline-flex items-center gap-2 rounded-lg border border-teal/50 bg-teal/10 px-4 py-2.5 text-sm font-extrabold text-teal transition hover:bg-teal/20" type="submit"><i data-lucide="cloud-upload" class="h-4 w-4"></i>Создать credentials и workflow</button><p id="setup-status" class="text-xs text-muted" aria-live="polite"></p></div>
+          </form>
+        </section>`;
+
+        const range = byId('setting-vector');
+        range.addEventListener('input', () => { byId('vector-output').value = Number(range.value).toFixed(2); byId('vector-output').textContent = Number(range.value).toFixed(2); });
+        byId('settings-form').addEventListener('submit', saveSettings);
+        byId('setup-form').addEventListener('submit', runSetupWizard);
+      }
+
+      async function saveSettings(event) {
+        event.preventDefault();
+        const button = byId('save-settings');
+        const newSecret = byId('setting-admin-secret').value;
+        const settings = {
+          systemPrompt: byId('setting-system-prompt').value,
+          reflectionInterval: Number(byId('setting-reflection').value),
+          vectorThreshold: Number(byId('setting-vector').value)
+        };
+        if (!Number.isInteger(settings.reflectionInterval) || settings.reflectionInterval < 1) return showToast('Reflection Interval должен быть целым числом больше нуля', 'error');
+        if (!Number.isFinite(settings.vectorThreshold) || settings.vectorThreshold < 0 || settings.vectorThreshold > 1) return showToast('Vector Threshold должен быть от 0 до 1', 'error');
+        if (newSecret) settings.adminSecret = newSecret;
+        button.disabled = true;
+        try {
+          await apiRequest('/webhook/lyra-admin/settings', { method: 'POST', body: JSON.stringify(settings) });
+          if (newSecret) {
+            state.secret = newSecret;
+            localStorage.setItem(STORAGE_SECRET, newSecret);
+            byId('setting-admin-secret').value = '';
+          }
+          await loadDashboard({ quiet: true });
+          showToast('Настройки Lyra сохранены');
+        } catch (error) { showToast(error.message, 'error'); }
+        finally { button.disabled = false; }
+      }
+
+      const credentialDefinitions = [
+        { type: 'telegramApi', name: 'Lyra Telegram', data: (values) => ({ accessToken: values.telegram }) },
+        { type: 'groqApi', name: 'Lyra Groq', data: (values) => ({ apiKey: values.groq }) },
+        { type: 'googlePalmApi', name: 'Lyra Gemini', data: (values) => ({ apiKey: values.gemini }) },
+        { type: 'mongoDb', name: 'Lyra MongoDB', data: (values) => ({ connectionString: values.mongo, database: 'lyra_memory' }) }
+      ];
+      function n8nRequest(baseUrl, apiKey, path, options = {}) {
+        const headers = new Headers(options.headers || {});
+        headers.set('X-N8N-API-KEY', apiKey);
+        if (options.body) headers.set('Content-Type', 'application/json');
+        return fetch(`${baseUrl}${path}`, { ...options, headers, mode: 'cors' }).then(async (response) => {
+          const type = response.headers.get('content-type') || '';
+          const result = type.includes('application/json') ? await response.json().catch(() => ({})) : await response.text().catch(() => '');
+          if (!response.ok) {
+            const message = typeof result === 'string' ? result : result.message || result.error || '';
+            throw new Error(`${path}: ${message || `HTTP ${response.status}`}`);
+          }
+          return result;
+        }).catch((error) => {
+          if (error instanceof TypeError) throw new Error(`Не удалось вызвать ${path}. Проверьте n8n URL и CORS: ${error.message}`);
+          throw error;
+        });
+      }
+      async function readWorkflowTemplate() {
+        const file = byId('setup-workflow-file').files[0];
+        if (file) return JSON.parse(await file.text());
+        const response = await fetch('../Lyra%202.0.json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Не удалось загрузить ../Lyra 2.0.json. Выберите JSON-файл вручную.');
+        return response.json();
+      }
+      function cleanWorkflowForCreate(source, credentials) {
+        const workflow = JSON.parse(JSON.stringify(source));
+        ['id', 'active', 'createdAt', 'updatedAt', 'versionId', 'versionCounter', 'meta', 'shared', 'activeVersion', 'tags'].forEach((key) => delete workflow[key]);
+        workflow.nodes = asArray(workflow.nodes).map((node) => {
+          node.credentials = obj(node.credentials);
+          Object.keys(node.credentials).forEach((type) => {
+            if (credentials[type]) node.credentials[type] = { id: credentials[type].id, name: credentials[type].name };
+          });
+          return node;
+        });
+        return workflow;
+      }
+      async function runSetupWizard(event) {
+        event.preventDefault();
+        const button = byId('setup-submit');
+        const status = byId('setup-status');
+        const baseUrl = byId('setup-url').value.trim().replace(/\/+$/, '');
+        const apiKey = byId('setup-api-key').value.trim();
+        const values = {
+          telegram: byId('setup-telegram').value.trim(),
+          groq: byId('setup-groq').value.trim(),
+          gemini: byId('setup-gemini').value.trim(),
+          mongo: byId('setup-mongo').value.trim()
+        };
+        button.disabled = true;
+        status.textContent = 'Загрузка workflow-шаблона…';
+        try {
+          const workflowTemplate = await readWorkflowTemplate();
+          if (!workflowTemplate || !Array.isArray(workflowTemplate.nodes) || !workflowTemplate.connections) throw new Error('JSON не похож на экспорт workflow n8n.');
+          const createdCredentials = {};
+          for (let index = 0; index < credentialDefinitions.length; index += 1) {
+            const definition = credentialDefinitions[index];
+            status.textContent = `Создание credentials ${index + 1}/${credentialDefinitions.length}: ${definition.name}…`;
+            const result = await n8nRequest(baseUrl, apiKey, '/api/v1/credentials', { method: 'POST', body: JSON.stringify({ name: definition.name, type: definition.type, data: definition.data(values) }) });
+            if (!result?.id) throw new Error(`n8n создал ${definition.name}, но не вернул credential ID. Workflow не импортирован.`);
+            createdCredentials[definition.type] = { id: result.id, name: result.name || definition.name };
+          }
+          status.textContent = 'Импорт workflow в n8n…';
+          const workflow = cleanWorkflowForCreate(workflowTemplate, createdCredentials);
+          const imported = await n8nRequest(baseUrl, apiKey, '/api/v1/workflows', { method: 'POST', body: JSON.stringify(workflow) });
+          status.textContent = `Готово: создано ${credentialDefinitions.length} credentials и workflow «${imported.name || workflow.name || 'Lyra 2.0'}». Активируйте workflow в n8n после проверки.`;
+          showToast('Workflow Lyra развёрнут. Проверьте и активируйте его в n8n.');
+          byId('setup-api-key').value = '';
+          byId('setup-telegram').value = '';
+          byId('setup-groq').value = '';
+          byId('setup-gemini').value = '';
+          byId('setup-mongo').value = '';
+        } catch (error) {
+          status.textContent = error.message;
+          status.className = 'text-xs text-coral';
+          showToast(error.message, 'error');
+        } finally { button.disabled = false; }
+      }
+
+      function renderAll() {
+        renderNavigation();
+        renderSelectedFilter();
+        renderUsers();
+        renderPersonality();
+        renderMemory();
+        renderSettings();
+        renderIcons();
+      }
+
+      byId('connect-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = byId('connect-submit');
+        const errorBox = byId('connect-error');
+        const baseUrl = byId('base-url').value.trim().replace(/\/+$/, '');
+        const secret = byId('admin-secret').value.trim();
+        errorBox.classList.add('hidden');
+        button.disabled = true;
+        state.baseUrl = baseUrl;
+        state.secret = secret;
+        try {
+          const result = await apiRequest('/webhook/lyra-admin/dashboard');
+          state.data = obj(result?.data || result);
+          localStorage.setItem(STORAGE_URL, baseUrl);
+          localStorage.setItem(STORAGE_SECRET, secret);
+          dashboardView();
+          renderAll();
+          showToast('Подключение установлено');
+        } catch (error) {
+          errorBox.textContent = error.message;
+          errorBox.classList.remove('hidden');
+        } finally { button.disabled = false; }
+      });
+      byId('refresh-button').addEventListener('click', () => loadDashboard().catch(() => {}));
+      byId('disconnect-button').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_URL);
+        localStorage.removeItem(STORAGE_SECRET);
+        state.baseUrl = '';
+        state.secret = '';
+        state.data = {};
+        state.selectedChatId = '';
+        connectView();
+      });
+
+      const savedUrl = localStorage.getItem(STORAGE_URL) || '';
+      const savedSecret = localStorage.getItem(STORAGE_SECRET) || '';
+      if (savedUrl && savedSecret) {
+        byId('base-url').value = savedUrl;
+        byId('admin-secret').value = savedSecret;
+        state.baseUrl = savedUrl.replace(/\/+$/, '');
+        state.secret = savedSecret;
+        loadDashboard({ quiet: true }).then(() => { dashboardView(); renderAll(); }).catch(() => connectView());
+      }
+
+      if (window.Telegram?.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      }
+      renderIcons();
+    })();
+  </script>
+</body>
+</html>
