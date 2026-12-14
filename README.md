@@ -1,81 +1,121 @@
-# Lyra 2.0 — Multimodal Cognitive AI Agent with Multi-Layered Memory & Self-Reflection
+# Lyra 2.0 — Multimodal Cognitive AI Agent
 
-**Lyra 2.0** is an autonomous, stateful, multimodal AI agent built on **n8n**, **MongoDB**, and **LLMs (Groq / Gemini)**. Unlike standard stateless chatbots, Lyra perceives both text and images, maintains human-like multi-layered memory, dynamically evolves her own personality traits and belief weights over time, creates rollback snapshots before self-editing, and proactively initiates conversations.
+[![n8n](https://img.shields.io/badge/automation-n8n-orange)](https://n8n.io/)
+[![MongoDB Atlas](https://img.shields.io/badge/database-MongoDB%20Atlas-green)](https://www.mongodb.com/atlas)
+[![Telegram Mini App](https://img.shields.io/badge/Telegram-Mini%20App-26A5E4)](https://core.telegram.org/bots/webapps)
 
-## 🧠 Core Architecture & Features
+**[Open the Live Mini App & Setup Wizard](https://eiprettysimp-ai-engineer.github.io/-lyra-cognitive-ai-agent/admin/)**
 
-* **Multimodal Vision & Model Routing:**
-  * Dynamically detects incoming images via Telegram (`message.photo`), downloads the highest-resolution file, and routes it through a dedicated **Groq Vision Model** before passing the visual context + user caption to the core persona agent.
-  * Optimizes latency (~4s end-to-end) and token usage by separating visual perception from deep personality reasoning, while storing image insights in long-term memory.
-* **Multi-Layered Cognitive Memory (MongoDB):**
-  * **Short-Term Memory (`short_term_memory`):** Sliding context window of the last 15 messages with exact ISO timestamps and multi-tenant `chatId` isolation.
-  * **Long-Term Episodic Memory (`long_term_memory`):** Automatically extracts key facts and episodes from conversations, assigning semantic tags and importance scores (`0.0–1.0`).
-  * **Dynamic Personality State (`personality_state`):** Stores evolving beliefs, desires, and weighted behavioral tags (e.g., `curiosity`, `restlessness`, `caution`).
-* **Autonomous Self-Reflection & State Versioning (`changelog`):**
-  * Every 15 user messages per chat, a dedicated **Reflector Agent** analyzes recent interactions, extracts long-term memories, and smoothly updates the agent's belief weights.
-  * Before every state mutation, the system saves a timestamped snapshot into `changelog` for full auditability and rollback capability.
-* **Proactive Initiative Loop (Event-Driven Triggers):**
-  * A scheduled background workflow evaluates user inactivity windows (3–48 hours), prevents consecutive spam (`proactive: true` flag), checks current personality weights, and decides whether to initiate a context-aware follow-up message.
-  * Includes a **Manual Override / Debug Endpoint** for instant testing of proactive triggers.
-* **Production Safeguards:**
-  * Multi-tenant data isolation via `chatId` aggregation pipelines.
-  * Automatic message chunking (`Split Long Reply`) to respect Telegram's 4096-character limit.
-  * Fault-tolerant memory persistence independent of delivery status.
+Lyra is a stateful, multimodal Telegram AI agent orchestrated by n8n. The project is made up of two workflows: the cognitive core and a separately protected Admin API. MongoDB Atlas stores conversation context, semantic memories, personality state, user portraits, configuration, and rollback history.
 
-## 🛠 Tech Stack
-* **Orchestration:** n8n (38-node dual-pipeline multimodal workflow)
-* **Database:** MongoDB Atlas (Aggregation pipelines, multi-collection state management)
-* **LLMs & Vision:** Groq (`openai/gpt-oss-120b`, `llama-4-scout` Vision), Google Gemini API
-* **Interface:** Telegram Bot API
+## Architecture
 
-## 🚀 Quick Setup
-1. Import `Lyra 2.0.json` into your **n8n** instance.
-2. Connect your **Telegram Bot API**, **MongoDB Atlas**, and **Groq / Gemini** credentials.
-3. Create a MongoDB database named `lyra_memory` (collections `short_term_memory`, `long_term_memory`, `personality_state`, and `changelog` are populated automatically).
-4. Activate (Publish) the workflow.
+### `Lyra 2.0.json` — Cognitive Core
 
-## 📸 Visual Proof & Architecture
-![n8n Cognitive Workflow](architecture-workflow-lyra.png)
-![MongoDB Memory & Reflection State](mongodb-memory-state.png)
+- **Multimodal vision:** incoming Telegram photos are described by Groq Vision; the visual context is combined with the user's message before the core agent responds.
+- **Hybrid vector memory:** Google Gemini `gemini-embedding-001` creates 768-dimensional embeddings. MongoDB Atlas `$vectorSearch` retrieves semantically relevant `long_term_memory` entries, scoped by `chatId`; regular long-term memory retrieval provides a fallback when vector retrieval is unavailable or has no usable result.
+- **Conversation memory and portraits:** `short_term_memory` keeps recent context, `long_term_memory` stores important facts, and `user_models` holds an evolving individual portrait of each conversation partner.
+- **Self-reflection and versioning:** the reflector periodically updates personality beliefs and traits. Before state changes, snapshots are written to `changelog` for audit and rollback.
+- **Proactive triggers:** a scheduled initiative loop checks inactivity and recent proactive messages, then can start a context-aware conversation.
+
+### `Lyra Admin API.json` — Protected Admin Microservice
+
+This separate n8n workflow exposes four webhook endpoints:
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/lyra-admin/dashboard` | `GET` | Read dashboard data for users, personality, memories, and settings |
+| `/lyra-admin/rollback` | `POST` | Restore a personality snapshot from `changelog` |
+| `/lyra-admin/memory-delete` | `POST` | Delete a selected long-term memory |
+| `/lyra-admin/settings` | `POST` | Update the agent's runtime configuration |
+
+Requests are authorized with the `x-admin-secret` header. The secret and dynamic bot configuration are stored in the `bot_settings` document with `_id: "global"`.
+
+## Telegram Mini App & Admin Dashboard
+
+`admin/index.html` provides the Telegram Mini App and browser-based admin dashboard. It supports user management, visual inspection of personality weights, one-click rollback to a `changelog` version, long-term memory search and deletion, and runtime settings management. Its embedded Setup Wizard uses the n8n REST API to create credentials and import the cognitive-core workflow. The Admin API workflow is a separate artifact and must also be imported and activated; the Wizard currently does not import it.
+
+## Quick Setup
+
+1. In MongoDB Atlas, create the `lyra_memory` database and the `memory_vector_index` Search index on `long_term_memory`, with this vector configuration:
+
+   ```json
+   {
+     "fields": [
+       { "type": "vector", "path": "embedding", "numDimensions": 768, "similarity": "cosine" },
+       { "type": "filter", "path": "chatId" }
+     ]
+   }
+   ```
+
+2. Create the `bot_settings` collection and insert a global settings document. Replace the placeholder with a strong secret and use the same value in the Admin Dashboard:
+
+   ```json
+   { "_id": "global", "adminSecret": "replace-with-a-strong-secret" }
+   ```
+
+3. Import both `Lyra 2.0.json` and `Lyra Admin API.json` into n8n, or use the Setup Wizard to create credentials and deploy the cognitive core, then import the Admin API workflow separately.
+4. Configure Telegram, Groq, Gemini, and MongoDB credentials. Use the `lyra_memory` database; collections such as `short_term_memory`, `long_term_memory`, `personality_state`, `user_models`, and `changelog` are populated by the workflows.
+5. Set the Admin API webhook URLs and `x-admin-secret` in the dashboard connection, then test and activate both workflows in n8n.
 
 ---
 
-## 🇷🇺 Lyra 2.0 — Мультимодальный когнитивный ИИ-агент с многоуровневой памятью и саморефлексией
+# Lyra 2.0 — Мультимодальный когнитивный ИИ-агент
 
-**Lyra 2.0** — это автономный мультимодальный ИИ-агент с сохранением состояния (stateful), построенный на стеке **n8n**, **MongoDB** и **LLM (Groq / Gemini)**. В отличие от обычных чат-ботов, Лира воспринимает не только текст, но и фотографии, обладает многоуровневой человекоподобной памятью, со временем самостоятельно меняет черты своей личности и веса убеждений, создаёт точки отката перед саморедактированием и способна сама инициировать диалог.
+[![n8n](https://img.shields.io/badge/automation-n8n-orange)](https://n8n.io/)
+[![MongoDB Atlas](https://img.shields.io/badge/database-MongoDB%20Atlas-green)](https://www.mongodb.com/atlas)
+[![Telegram Mini App](https://img.shields.io/badge/Telegram-Mini%20App-26A5E4)](https://core.telegram.org/bots/webapps)
 
-### 🧠 Архитектура и ключевые возможности
+**[Открыть Live Mini App и Setup Wizard](https://eiprettysimp-ai-engineer.github.io/-lyra-cognitive-ai-agent/admin/)**
 
-* **Мультимодальное зрение и маршрутизация моделей (Vision & Model Routing):**
-  * Автоматически определяет входящие фотографии в Telegram (`message.photo`), загружает файл в максимальном разрешении и пропускает его через специализированную **Vision-модель (Groq Vision)**, передавая визуальное описание вместе с подписью пользователя основному агенту.
-  * Обеспечивает высокую скорость ответа (~4 секунды на весь цикл) и экономию токенов за счёт разделения ролей: одна модель отвечает за распознавание изображений, а другая — за характер и глубокий контекст, сохраняя увиденное в долговременную память.
-* **Многоуровневая когнитивная память (MongoDB):**
-  * **Кратковременная память (`short_term_memory`):** скользящее контекстное окно из последних 15 сообщений с точными временными метками (ISO timestamps) и изоляцией пользователей по `chatId`.
-  * **Долговременная эпизодическая память (`long_term_memory`):** автоматически извлекает ключевые факты и эпизоды из диалогов, присваивая им семантические теги и оценку важности (`0.0–1.0`).
-  * **Динамическое состояние личности (`personality_state`):** хранит развивающиеся убеждения, желания и поведенческие теги с весами (например, `curiosity` — любопытство, `restlessness` — неусидчивость, `caution` — осторожность).
-* **Автономная саморефлексия и версионирование состояний (`changelog`):**
-  * Каждые 15 сообщений пользователя в каждом чате отдельный **Агент-рефлектор (Reflector Agent)** анализирует последние диалоги, выделяет долговременные воспоминания и плавно обновляет веса убеждений Лиры.
-  * Перед каждым изменением состояния система сохраняет снимок с временной меткой в коллекцию `changelog` для полного аудита и возможности отката к предыдущей версии личности.
-* **Цикл проактивной инициативы (событийные триггеры):**
-  * Фоновый воркфлоу по расписанию проверяет окна неактивности пользователя (от 3 до 48 часов), предотвращает повторный спам (флаг `proactive: true`), сверяется с текущими весами личности и решает, стоит ли первым написать сообщение по контексту.
-  * Включает **ручной отладочный триггер (Manual Override / Debug Endpoint)** для мгновенного тестирования проактивных сообщений без ожидания таймера.
-* **Надёжность и защита в продакшене:**
-  * Многопользовательская изоляция данных (Multi-tenant) через агрегирующие пайплайны по `chatId`.
-  * Автоматическая разбивка длинных ответов (`Split Long Reply`) с учётом лимита Telegram в 4096 символов.
-  * Отказоустойчивое сохранение ответов в память независимо от статуса доставки сообщения в мессенджер.
+Лира — мультимодальный Telegram-агент с сохранением состояния, оркестрируемый через n8n. Проект состоит из двух воркфлоу: когнитивного ядра и отдельно защищённого Admin API. MongoDB Atlas хранит контекст диалогов, семантические воспоминания, состояние личности, портреты собеседников, конфигурацию и историю откатов.
 
-### 🛠 Технологический стек
-* **Оркестрация:** n8n (двухпоточный мультимодальный воркфлоу из 38 узлов)
-* **База данных:** MongoDB Atlas (агрегирующие пайплайны, управление состоянием в нескольких коллекциях)
-* **Языковые модели и зрение (LLM & Vision):** Groq (`openai/gpt-oss-120b`, `llama-4-scout` Vision), Google Gemini API
-* **Интерфейс:** Telegram Bot API
+## Архитектура
 
-### 🚀 Быстрый запуск
-1. Импортируйте файл `Lyra 2.0.json` в свой инстанс **n8n**.
-2. Подключите свои учётные данные (Credentials) для **Telegram Bot API**, **MongoDB Atlas** и **Groq / Gemini**.
-3. Создайте в MongoDB базу данных с именем `lyra_memory` (коллекции `short_term_memory`, `long_term_memory`, `personality_state` и `changelog` наполнятся автоматически).
-4. Активируйте (Publish) воркфлоу.
+### `Lyra 2.0.json` — когнитивное ядро
 
-## 📸 Визуальные доказательства и архитектура
-![n8n Cognitive Workflow](architecture-workflow-lyra.png)
-![MongoDB Memory & Reflection State](mongodb-memory-state.png)
+- **Мультимодальное зрение:** входящие фотографии из Telegram описывает Groq Vision; визуальный контекст объединяется с сообщением пользователя перед ответом основного агента.
+- **Гибридная векторная память:** Google Gemini `gemini-embedding-001` создаёт эмбеддинги размерности 768. MongoDB Atlas `$vectorSearch` ищет семантически связанные записи `long_term_memory` с фильтром по `chatId`; обычная загрузка долговременной памяти служит fallback, если векторный поиск недоступен или не дал подходящих результатов.
+- **Память диалогов и портреты:** `short_term_memory` хранит недавний контекст, `long_term_memory` — важные факты, а `user_models` — индивидуальный развивающийся портрет каждого собеседника.
+- **Саморефлексия и версионирование:** рефлектор периодически обновляет убеждения и черты личности. Перед изменениями состояния снимки записываются в `changelog` для аудита и отката.
+- **Проактивные триггеры:** запланированный цикл инициативы проверяет неактивность и недавние проактивные сообщения, после чего может начать контекстный диалог.
+
+### `Lyra Admin API.json` — защищённый микросервис администрирования
+
+Отдельный n8n workflow предоставляет четыре webhook-эндпоинта:
+
+| Эндпоинт | Метод | Назначение |
+| --- | --- | --- |
+| `/lyra-admin/dashboard` | `GET` | Получение данных панели: пользователи, личность, память и настройки |
+| `/lyra-admin/rollback` | `POST` | Восстановление снимка личности из `changelog` |
+| `/lyra-admin/memory-delete` | `POST` | Удаление выбранного воспоминания |
+| `/lyra-admin/settings` | `POST` | Обновление динамической конфигурации агента |
+
+Запросы авторизуются заголовком `x-admin-secret`. Секрет и динамические настройки бота хранятся в документе `bot_settings` с `_id: "global"`.
+
+## Telegram Mini App и Admin Dashboard
+
+`admin/index.html` — Telegram Mini App и браузерная панель администратора. Интерфейс позволяет управлять пользователями, визуально анализировать веса личности, откатываться к версии из `changelog` в один клик, искать и удалять долговременные воспоминания, а также менять runtime-настройки. Встроенный Setup Wizard обращается к n8n REST API, создаёт credentials и импортирует когнитивное ядро. Admin API — отдельный артефакт: его тоже нужно импортировать и активировать; текущая версия Wizard его не импортирует.
+
+## Быстрый запуск
+
+1. В MongoDB Atlas создайте базу `lyra_memory` и Search-индекс `memory_vector_index` для коллекции `long_term_memory` со следующей конфигурацией вектора:
+
+   ```json
+   {
+     "fields": [
+       { "type": "vector", "path": "embedding", "numDimensions": 768, "similarity": "cosine" },
+       { "type": "filter", "path": "chatId" }
+     ]
+   }
+   ```
+
+2. Создайте коллекцию `bot_settings` и добавьте глобальный документ настроек. Замените значение-заглушку надёжным секретом и укажите его в Admin Dashboard:
+
+   ```json
+   { "_id": "global", "adminSecret": "replace-with-a-strong-secret" }
+   ```
+
+3. Импортируйте в n8n оба файла — `Lyra 2.0.json` и `Lyra Admin API.json` — либо воспользуйтесь Setup Wizard для создания credentials и установки когнитивного ядра, а Admin API импортируйте отдельно.
+4. Настройте credentials Telegram, Groq, Gemini и MongoDB. Используйте базу `lyra_memory`; коллекции `short_term_memory`, `long_term_memory`, `personality_state`, `user_models` и `changelog` будут заполняться воркфлоу.
+5. Укажите URL webhook Admin API и `x-admin-secret` при подключении панели, затем проверьте и активируйте оба воркфлоу в n8n.
