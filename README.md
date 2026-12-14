@@ -119,3 +119,16 @@ Requests are authorized with the `x-admin-secret` header. The secret and dynamic
 3. Импортируйте в n8n оба файла — `Lyra 2.0.json` и `Lyra Admin API.json` — либо воспользуйтесь Setup Wizard для создания credentials и установки когнитивного ядра, а Admin API импортируйте отдельно.
 4. Настройте credentials Telegram, Groq, Gemini и MongoDB. Используйте базу `lyra_memory`; коллекции `short_term_memory`, `long_term_memory`, `personality_state`, `user_models` и `changelog` будут заполняться воркфлоу.
 5. Укажите URL webhook Admin API и `x-admin-secret` при подключении панели, затем проверьте и активируйте оба воркфлоу в n8n.
+
+## Visual Proof & Architecture
+
+### n8n Workflows
+![Lyra 2.0 Cognitive Core](assets/workflow-lyra.png)
+![Lyra Admin API Microservice](assets/workflow-admin-api.png)
+
+### Telegram Mini App & Admin Dashboard
+![Users Overview](assets/admin-users.png)
+![Personality Evolution & Rollback](assets/admin-personality.png)
+![Long-Term Semantic Memory](assets/admin-memory.png)
+![Runtime Settings](assets/admin-settings.png)
+![One-Click Setup Wizard](assets/admin-wizard.png)
