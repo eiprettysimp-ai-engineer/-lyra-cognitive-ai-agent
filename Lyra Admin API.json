@@ -1,0 +1,1452 @@
+{
+  "name": "Lyra Admin API",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "lyra-admin/dashboard",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "245ba0f1-e0f2-4583-988a-4c9c0a5299c1",
+      "name": "GET /lyra-admin/dashboard",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -1200,
+        0
+      ],
+      "webhookId": "9e852d31-d731-4b84-afa1-bc836e7561f3"
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "collection": "bot_settings",
+        "query": "[{ \"$match\": { \"_id\": \"global\" } }, { \"$limit\": 1 }]"
+      },
+      "id": "fc4716a7-7504-480e-87db-7c19d0e65bb9",
+      "name": "Load Dashboard Settings",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        -976,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('GET /lyra-admin/dashboard').first()?.json || {};\nconst settings = $input.first()?.json || {};\nconst headers = request.headers && typeof request.headers === 'object' ? request.headers : {};\nconst headerPair = Object.entries(headers).find(([key]) => String(key).toLowerCase() === 'x-admin-secret');\nlet variableSecret = '';\ntry { variableSecret = String($vars?.get?.('adminSecret') || '').trim(); } catch (e) {}\nlet envSecret = '';\ntry { envSecret = String($env?.ADMIN_SECRET || '').trim(); } catch (e) {}\nconst secret = String(settings.adminSecret || variableSecret || envSecret || '').trim();\nconst supplied = String(Array.isArray(headerPair?.[1]) ? headerPair[1][0] : (headerPair?.[1] || '')).trim();\nreturn [{json:{...request, authorized: Boolean(secret && supplied && supplied === secret)}}];"
+      },
+      "id": "21054f6d-51b1-4409-92f4-18f2af4fc88c",
+      "name": "Check Dashboard Auth",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -752,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "871ac188-dacf-4fae-9fe7-169f109dccb8",
+      "name": "Dashboard Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -528,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "collection": "users",
+        "query": "[{ \"$sort\": { \"lastSeen\": -1 } }, { \"$lookup\": { \"from\": \"user_models\", \"let\": { \"c\": \"$chatId\" }, \"pipeline\": [{ \"$match\": { \"$expr\": { \"$eq\": [\"$chatId\", \"$$c\"] } } }, { \"$limit\": 1 }], \"as\": \"userModel\" } }, { \"$lookup\": { \"from\": \"personality_state\", \"let\": { \"c\": \"$chatId\" }, \"pipeline\": [{ \"$match\": { \"$expr\": { \"$eq\": [\"$chatId\", \"$$c\"] } } }, { \"$sort\": { \"timestamp\": -1 } }, { \"$limit\": 1 }], \"as\": \"personalityState\" } }]"
+      },
+      "id": "ee279e02-4fe9-4189-9db7-511399cd5bd6",
+      "name": "Find Dashboard Users",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        -304,
+        -128
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "collection": "long_term_memory",
+        "query": "[{ \"$sort\": { \"timestamp\": -1 } }, { \"$limit\": 50 }, { \"$project\": { \"embedding\": 0 } }]"
+      },
+      "id": "0053ac47-d7e4-4db5-8491-c580f4edf2bc",
+      "name": "Find Dashboard Memory",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        -80,
+        -128
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "collection": "changelog",
+        "query": "[{ \"$sort\": { \"timestamp\": -1 } }, { \"$limit\": 30 }]"
+      },
+      "id": "09daae92-91cb-4568-a8b1-12511b592cdf",
+      "name": "Find Dashboard Changelog",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        -128
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const nonEmpty = items => items.map(item => item.json || {}).filter(doc => doc && Object.keys(doc).length > 0);\nconst users = nonEmpty($('Find Dashboard Users').all());\nconst memory = nonEmpty($('Find Dashboard Memory').all()).map(doc => { const {embedding, ...safe} = doc; return safe; });\nconst changelog = nonEmpty($('Find Dashboard Changelog').all());\nconst rawSettings = $('Load Dashboard Settings').first()?.json || {};\nconst {adminSecret, tavilyApiKey, ...safeSettings} = rawSettings;\nconst botSettings = {\n  ...safeSettings,\n  hasTavilyKey: Boolean(typeof rawSettings.tavilyApiKey === 'string' && rawSettings.tavilyApiKey.trim()),\n  internetEnabled: rawSettings.internetEnabled === true,\n  maxToolIterations: Number.isFinite(Number(rawSettings.maxToolIterations)) ? Math.min(5, Math.max(1, Math.round(Number(rawSettings.maxToolIterations)))) : 3\n};\nconst personalityState = users.flatMap(user => Array.isArray(user.personalityState) ? user.personalityState : []);\nreturn [{json:{ok:true,users,personality_state:personalityState,long_term_memory:memory,changelog,bot_settings:botSettings}}];"
+      },
+      "id": "147c9596-f308-4a3a-84ff-4e1a94227348",
+      "name": "Build Dashboard Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "f77fc56f-cd01-4bb4-9b41-5aa4db1bfcd4",
+      "name": "Respond Dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        592,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Unauthorized\"} }}",
+        "options": {
+          "responseCode": 401,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "5e435306-a92a-4cb5-9ffe-a6cff4799cd6",
+      "name": "Respond Dashboard Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -304,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lyra-admin/rollback",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "8d906e7f-a47c-4a58-a3bd-e5ca9c64d0f4",
+      "name": "POST /lyra-admin/rollback",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -1200,
+        640
+      ],
+      "webhookId": "fb032493-28e9-45a9-90bc-009f7733c76d"
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "collection": "bot_settings",
+        "query": "[{ \"$match\": { \"_id\": \"global\" } }, { \"$limit\": 1 }]"
+      },
+      "id": "89afd2ef-62ff-438c-836f-9de36b99ddeb",
+      "name": "Load Rollback Settings",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        -976,
+        640
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('POST /lyra-admin/rollback').first()?.json || {};\nconst settings = $input.first()?.json || {};\nconst headers = request.headers && typeof request.headers === 'object' ? request.headers : {};\nconst headerPair = Object.entries(headers).find(([key]) => String(key).toLowerCase() === 'x-admin-secret');\nlet variableSecret = '';\ntry { variableSecret = String($vars?.get?.('adminSecret') || '').trim(); } catch (e) {}\nlet envSecret = '';\ntry { envSecret = String($env?.ADMIN_SECRET || '').trim(); } catch (e) {}\nconst secret = String(settings.adminSecret || variableSecret || envSecret || '').trim();\nconst supplied = String(Array.isArray(headerPair?.[1]) ? headerPair[1][0] : (headerPair?.[1] || '')).trim();\nreturn [{json:{...request, authorized: Boolean(secret && supplied && supplied === secret)}}];"
+      },
+      "id": "ec3e82c0-3184-461d-a3b6-743426502f84",
+      "name": "Check Rollback Auth",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -752,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5b098c86-9a58-454d-b615-c32b0fdfda28",
+      "name": "Rollback Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -528,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body=$input.first().json.body||{}; const id=String(body.changelogId||'').trim(); return [{json:{changelogId:id,valid:/^[a-f0-9]{24}$/i.test(id)}}];"
+      },
+      "id": "0447fa65-1715-48a4-8e30-1457245fa799",
+      "name": "Prepare Rollback Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cc30fb2d-d9ba-4083-97d7-22c2a5be200e",
+      "name": "Rollback ID Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "collection": "changelog",
+        "options": {
+          "limit": 1
+        },
+        "query": "={{ JSON.stringify({ $expr: { $eq: [{ $toString: \"$_id\" }, $json.changelogId] } }) }}"
+      },
+      "id": "f850ac19-0a98-4539-ac52-a776e45bb116",
+      "name": "Find Changelog Entry",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        512
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const entry=$input.first()?.json||{}; const snapshot=entry.snapshot||{}; if(!entry.chatId||!snapshot.beliefs||!snapshot.tags||!snapshot.dreams)return [{json:{ok:false,error:'Changelog entry not found'}}]; return [{json:{ok:true,chatId:String(entry.chatId),beliefs:snapshot.beliefs,tags:snapshot.tags,dreams:snapshot.dreams,timestamp:new Date().toISOString(),restoredFrom:String(entry._id||'')}}];"
+      },
+      "id": "5d9c1658-124a-4652-be7f-b506b8bca6f2",
+      "name": "Prepare Restored Persona",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d9f8be5b-91aa-42a2-84a8-5172d2f55640",
+      "name": "Rollback Entry Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        592,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "collection": "personality_state",
+        "fields": "chatId, beliefs, tags, dreams, timestamp, restoredFrom",
+        "options": {}
+      },
+      "id": "f65d542c-7942-4331-9661-9c67c3ac88df",
+      "name": "Apply Rollback to Personality",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        816,
+        512
+      ],
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true,restoredChatId:$('Prepare Restored Persona').first().json.chatId} }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "b0f19be1-cacb-459c-9f2e-5365c9a171f5",
+      "name": "Respond Rollback Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1040,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Changelog entry not found\"} }}",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "f4f87327-f5f2-4ee0-a039-8b3bbf5f3883",
+      "name": "Respond Rollback Not Found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        816,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Invalid changelogId\"} }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "81984110-c4ef-44b3-b94a-85c40fcd0e6c",
+      "name": "Respond Invalid Rollback",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Unauthorized\"} }}",
+        "options": {
+          "responseCode": 401,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "37bcb2f0-9fd3-468d-9be7-ee2bbaa877dc",
+      "name": "Respond Rollback Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -304,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lyra-admin/memory-delete",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "bb9cb2a8-ec89-4d71-874f-594a301e42d1",
+      "name": "POST /lyra-admin/memory-delete",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -1200,
+        1280
+      ],
+      "webhookId": "85e664e0-b8c0-47c8-9a6f-fc3baf410d02"
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "collection": "bot_settings",
+        "query": "[{ \"$match\": { \"_id\": \"global\" } }, { \"$limit\": 1 }]"
+      },
+      "id": "26571256-35d5-4957-8388-9288740777a0",
+      "name": "Load Memory Settings",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        -976,
+        1280
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('POST /lyra-admin/memory-delete').first()?.json || {};\nconst settings = $input.first()?.json || {};\nconst headers = request.headers && typeof request.headers === 'object' ? request.headers : {};\nconst headerPair = Object.entries(headers).find(([key]) => String(key).toLowerCase() === 'x-admin-secret');\nlet variableSecret = '';\ntry { variableSecret = String($vars?.get?.('adminSecret') || '').trim(); } catch (e) {}\nlet envSecret = '';\ntry { envSecret = String($env?.ADMIN_SECRET || '').trim(); } catch (e) {}\nconst secret = String(settings.adminSecret || variableSecret || envSecret || '').trim();\nconst supplied = String(Array.isArray(headerPair?.[1]) ? headerPair[1][0] : (headerPair?.[1] || '')).trim();\nreturn [{json:{...request, authorized: Boolean(secret && supplied && supplied === secret)}}];"
+      },
+      "id": "8a333ca5-08e9-4569-ac00-c1320fa2d9e1",
+      "name": "Check Memory Auth",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -752,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "185b12d9-9fc3-4406-9d8a-786486b026e4",
+      "name": "Memory Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -528,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body=$input.first().json.body||{}; const id=String(body.memoryId||'').trim(); return [{json:{memoryId:id,valid:/^[a-f0-9]{24}$/i.test(id)}}];"
+      },
+      "id": "ed1f4a33-57d1-4e78-aad0-04503d56fe62",
+      "name": "Prepare Memory Delete",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8b7b3307-6e62-4e43-a972-8268e7ec4595",
+      "name": "Memory ID Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "collection": "long_term_memory",
+        "query": "={{ JSON.stringify({ $expr: { $eq: [{ $toString: \"$_id\" }, $json.memoryId] } }) }}"
+      },
+      "id": "e97fbddb-37e0-4863-ae41-149b0be90a14",
+      "name": "Delete Memory Fact",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        1152
+      ],
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true,memoryId:$('Prepare Memory Delete').first().json.memoryId} }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "eb4375da-244a-4721-acd3-290e72c950ef",
+      "name": "Respond Memory Delete Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        368,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Invalid memoryId\"} }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "42e93bf1-16b2-49d4-a8de-4a33f42e0691",
+      "name": "Respond Invalid Memory ID",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Unauthorized\"} }}",
+        "options": {
+          "responseCode": 401,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "630c011d-e820-4ba9-95ac-e3c1b0f53dcc",
+      "name": "Respond Memory Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -304,
+        1408
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lyra-admin/settings",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "e553353b-8c7e-448b-9aa5-f1424c04fc64",
+      "name": "POST /lyra-admin/settings",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -1200,
+        1920
+      ],
+      "webhookId": "7cbd4bce-c985-441a-bd8c-0afec6845b28"
+    },
+    {
+      "parameters": {
+        "operation": "aggregate",
+        "collection": "bot_settings",
+        "query": "[{ \"$match\": { \"_id\": \"global\" } }, { \"$limit\": 1 }]"
+      },
+      "id": "3912b78f-7989-4688-a712-1b522e037420",
+      "name": "Load Settings Document",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        -976,
+        1920
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $('POST /lyra-admin/settings').first()?.json || {};\nconst settings = $input.first()?.json || {};\nconst headers = request.headers && typeof request.headers === 'object' ? request.headers : {};\nconst headerPair = Object.entries(headers).find(([key]) => String(key).toLowerCase() === 'x-admin-secret');\nlet variableSecret = '';\ntry { variableSecret = String($vars?.get?.('adminSecret') || '').trim(); } catch (e) {}\nlet envSecret = '';\ntry { envSecret = String($env?.ADMIN_SECRET || '').trim(); } catch (e) {}\nconst secret = String(settings.adminSecret || variableSecret || envSecret || '').trim();\nconst supplied = String(Array.isArray(headerPair?.[1]) ? headerPair[1][0] : (headerPair?.[1] || '')).trim();\nreturn [{json:{...request, authorized: Boolean(secret && supplied && supplied === secret)}}];"
+      },
+      "id": "54fe55a3-d28e-4a5d-9936-981f82a734d9",
+      "name": "Check Settings Auth",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -752,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4a8f2047-faec-4d4f-99fc-04a3dc8fac84",
+      "name": "Settings Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -528,
+        1920
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const request = $input.first()?.json || {};\nconst body = request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body : {};\nconst old = $('Load Settings Document').first()?.json || {};\nconst defaultPrompt = 'Ты — Лира, женщина. Ты любопытная к изучению всего мира и людей, неусидчивая, живая и субъективная.';\nconst validInterval = value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isInteger(Number(value)) && Number(value) > 0;\nconst validThreshold = value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1;\nconst boundedIterations = value => {\n  if (value === null || value === undefined || String(value).trim() === '' || !Number.isFinite(Number(value))) return null;\n  return Math.min(5, Math.max(1, Math.round(Number(value))));\n};\nconst interval = validInterval(body.reflectionInterval) ? Number(body.reflectionInterval) : (validInterval(old.reflectionInterval) ? Number(old.reflectionInterval) : 15);\nconst threshold = validThreshold(body.vectorThreshold) ? Number(body.vectorThreshold) : (validThreshold(old.vectorThreshold) ? Number(old.vectorThreshold) : 0.76);\nconst systemPrompt = typeof body.systemPrompt === 'string' && body.systemPrompt.trim() ? body.systemPrompt.trim() : (typeof old.systemPrompt === 'string' && old.systemPrompt.trim() ? old.systemPrompt : defaultPrompt);\nconst adminSecret = typeof body.adminSecret === 'string' && body.adminSecret.trim() ? body.adminSecret.trim() : String(old.adminSecret || '');\nconst internetEnabled = typeof body.internetEnabled === 'boolean' ? body.internetEnabled : old.internetEnabled === true;\nconst requestedIterations = boundedIterations(body.maxToolIterations);\nconst previousIterations = boundedIterations(old.maxToolIterations);\nconst maxToolIterations = requestedIterations !== null ? requestedIterations : (previousIterations !== null ? previousIterations : 3);\nconst tavilyApiKey = body.clearTavilyApiKey === true\n  ? ''\n  : (typeof body.tavilyApiKey === 'string' && body.tavilyApiKey.trim()\n      ? body.tavilyApiKey.trim()\n      : String(old.tavilyApiKey || ''));\nconst hasTavilyKey = Boolean(typeof tavilyApiKey === 'string' && tavilyApiKey.trim());\nconst responseSettings = {\n  _id:'global',\n  systemPrompt,\n  reflectionInterval:interval,\n  vectorThreshold:threshold,\n  internetEnabled,\n  maxToolIterations,\n  hasTavilyKey,\n  updatedAt:new Date().toISOString()\n};\nreturn [{json:{\n  _id:'global',\n  systemPrompt,\n  reflectionInterval:interval,\n  vectorThreshold:threshold,\n  internetEnabled,\n  maxToolIterations,\n  tavilyApiKey,\n  adminSecret,\n  updatedAt:responseSettings.updatedAt,\n  responseSettings\n}}];"
+      },
+      "id": "d104fa2b-7b6a-443e-8f54-1a0594f8c0ac",
+      "name": "Prepare Bot Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        1792
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "findOneAndUpdate",
+        "collection": "bot_settings",
+        "updateKey": "_id",
+        "fields": "_id, systemPrompt, reflectionInterval, vectorThreshold, adminSecret, internetEnabled, maxToolIterations, tavilyApiKey, updatedAt",
+        "upsert": true,
+        "options": {}
+      },
+      "id": "1fb25da4-6ecf-4ad0-82c1-1f758e141b40",
+      "name": "Upsert Bot Settings",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.5,
+      "position": [
+        -80,
+        1792
+      ],
+      "credentials": {
+        "mongoDb": {
+          "id": "YL91dmK0Lyku4WZV",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true,settings:$(\"Prepare Bot Settings\").first().json.responseSettings} }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "60872955-5dfe-4d7b-80a4-124f173e19ba",
+      "name": "Respond Settings Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        144,
+        1792
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:\"Unauthorized\"} }}",
+        "options": {
+          "responseCode": 401,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, x-admin-secret"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "id": "5b6b2a13-e926-42b5-9c81-c3d54b2a3ac9",
+      "name": "Respond Settings Unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -304,
+        2048
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GET /lyra-admin/dashboard": {
+      "main": [
+        [
+          {
+            "node": "Load Dashboard Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Dashboard Settings": {
+      "main": [
+        [
+          {
+            "node": "Check Dashboard Auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Dashboard Auth": {
+      "main": [
+        [
+          {
+            "node": "Dashboard Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dashboard Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Find Dashboard Users",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Dashboard Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Dashboard Users": {
+      "main": [
+        [
+          {
+            "node": "Find Dashboard Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Dashboard Memory": {
+      "main": [
+        [
+          {
+            "node": "Find Dashboard Changelog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Dashboard Changelog": {
+      "main": [
+        [
+          {
+            "node": "Build Dashboard Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Dashboard Payload": {
+      "main": [
+        [
+          {
+            "node": "Respond Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /lyra-admin/rollback": {
+      "main": [
+        [
+          {
+            "node": "Load Rollback Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Rollback Settings": {
+      "main": [
+        [
+          {
+            "node": "Check Rollback Auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Rollback Auth": {
+      "main": [
+        [
+          {
+            "node": "Rollback Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rollback Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Rollback Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Rollback Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Rollback Request": {
+      "main": [
+        [
+          {
+            "node": "Rollback ID Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rollback ID Valid?": {
+      "main": [
+        [
+          {
+            "node": "Find Changelog Entry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Invalid Rollback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Changelog Entry": {
+      "main": [
+        [
+          {
+            "node": "Prepare Restored Persona",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Restored Persona": {
+      "main": [
+        [
+          {
+            "node": "Rollback Entry Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rollback Entry Found?": {
+      "main": [
+        [
+          {
+            "node": "Apply Rollback to Personality",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Rollback Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Rollback to Personality": {
+      "main": [
+        [
+          {
+            "node": "Respond Rollback Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /lyra-admin/memory-delete": {
+      "main": [
+        [
+          {
+            "node": "Load Memory Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Memory Settings": {
+      "main": [
+        [
+          {
+            "node": "Check Memory Auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Memory Auth": {
+      "main": [
+        [
+          {
+            "node": "Memory Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Memory Delete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Memory Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Memory Delete": {
+      "main": [
+        [
+          {
+            "node": "Memory ID Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory ID Valid?": {
+      "main": [
+        [
+          {
+            "node": "Delete Memory Fact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Invalid Memory ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Memory Fact": {
+      "main": [
+        [
+          {
+            "node": "Respond Memory Delete Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /lyra-admin/settings": {
+      "main": [
+        [
+          {
+            "node": "Load Settings Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Settings Document": {
+      "main": [
+        [
+          {
+            "node": "Check Settings Auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Settings Auth": {
+      "main": [
+        [
+          {
+            "node": "Settings Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Bot Settings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Settings Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Bot Settings": {
+      "main": [
+        [
+          {
+            "node": "Upsert Bot Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Bot Settings": {
+      "main": [
+        [
+          {
+            "node": "Respond Settings Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "a7caf12c-8d09-4edf-bf19-5900710b42d9",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "f8a269f3000402b1eded6c2778a9b6ba7da749d07e2ac02400396edb49e8889c"
+  },
+  "nodeGroups": [],
+  "id": "fQfkwiZvyfB3wCCA",
+  "tags": []
+}
