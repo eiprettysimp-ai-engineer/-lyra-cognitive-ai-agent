@@ -4,7 +4,7 @@
 [MongoDB Atlas](https://www.google.com/search?q=https%3A%2F%2Fwww.mongodb.com%2Fatlas)
 [Telegram Mini App](https://www.google.com/search?q=https%3A%2F%2Fcore.telegram.org%2Fbots%2Fwebapps)
 
-**[Open the Live Mini App \& Setup Wizard](https://www.google.com/search?q=https%3A%2F%2Feiprettysimp-ai-engineer.github.io%2F-lyra-cognitive-ai-agent%2Fadmin%2F)**
+**[Open the Live Mini App \& Setup Wizard](https://eiprettysimp-ai-engineer.github.io/-lyra-cognitive-ai-agent/admin/)**
 
 Lyra is a stateful, multimodal Telegram AI agent orchestrated by n8n. The project consists of two workflows: the cognitive core with live internet tools and a separately protected Admin API. MongoDB Atlas stores conversation context, semantic memories, personality state, user portraits, runtime configuration, and rollback history.
 
@@ -71,7 +71,7 @@ Requests are authorized with the `x-admin-secret` header. Secrets (`adminSecret`
 [MongoDB Atlas](https://www.google.com/search?q=https%3A%2F%2Fwww.mongodb.com%2Fatlas)
 [Telegram Mini App](https://www.google.com/search?q=https%3A%2F%2Fcore.telegram.org%2Fbots%2Fwebapps)
 
-**[Открыть Live Mini App и Setup Wizard](https://www.google.com/search?q=https%3A%2F%2Feiprettysimp-ai-engineer.github.io%2F-lyra-cognitive-ai-agent%2Fadmin%2F)**
+**[Открыть Live Mini App и Setup Wizard](https://eiprettysimp-ai-engineer.github.io/-lyra-cognitive-ai-agent/admin/)**
 
 Лира — мультимодальный Telegram-агент с сохранением состояния, оркестрируемый через n8n. Проект состоит из двух воркфлоу: когнитивного ядра с выходом в интернет и отдельно защищённого Admin API. MongoDB Atlas хранит контекст диалогов, семантические воспоминания, состояние личности, портреты собеседников, runtime-конфигурацию и историю откатов.
 
