@@ -1,8 +1,8 @@
 # Lyra 2.0 — Multimodal Cognitive AI Agent
 
-[](https://n8n.io/)
-[MongoDB Atlas](https://www.google.com/search?q=https%3A%2F%2Fwww.mongodb.com%2Fatlas)
-[Telegram Mini App](https://www.google.com/search?q=https%3A%2F%2Fcore.telegram.org%2Fbots%2Fwebapps)
+[![n8n](https://img.shields.io/badge/automation-n8n-orange)](https://n8n.io/)
+[![MongoDB Atlas](https://img.shields.io/badge/database-MongoDB%20Atlas-green)](https://www.mongodb.com/atlas)
+[![Telegram Mini App](https://img.shields.io/badge/Telegram-Mini%20App-26A5E4)](https://core.telegram.org/bots/webapps)
 
 **[Open the Live Mini App \& Setup Wizard](https://eiprettysimp-ai-engineer.github.io/-lyra-cognitive-ai-agent/admin/)**
 
