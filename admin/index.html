@@ -200,13 +200,13 @@
         return result;
       }
 
-      async function loadDashboard({ quiet = false } = {}) {
+      async function loadDashboard({ quiet = false, render = true } = {}) {
         if (!quiet) showApiError('');
         try {
           const result = await apiRequest('/webhook/lyra-admin/dashboard');
           state.data = obj(result?.data || result);
           if (state.selectedChatId && !getUsers().some((user) => getChatId(user) === state.selectedChatId)) state.selectedChatId = '';
-          renderAll();
+          if (render) renderAll();
           if (!quiet) showToast('Данные Lyra обновлены');
           return true;
         } catch (error) {
@@ -367,16 +367,15 @@
         }));
       }
 
-      function getSettings() { return obj(state.data.bot_settings); }
+      function getSettings() { return obj(state.data.settings || state.data.bot_settings); }
       function renderSettings() {
         const settings = getSettings();
         const container = byId('tab-settings');
-        let clearTavilyKey = false;
         container.innerHTML = `<section class="rounded-xl border border-line bg-panel p-5 sm:p-6"><div class="mb-5"><h3 class="font-extrabold">Параметры агента</h3><p class="mt-1 text-xs text-muted">Значения сохраняются в bot_settings через Admin API.</p></div><form id="settings-form" class="space-y-4">
           <label class="block space-y-2"><span class="text-sm font-semibold">System Prompt</span><textarea id="setting-system-prompt" class="field min-h-[150px] resize-y leading-6" placeholder="Системная инструкция для Lyra">${escapeHtml(settings.systemPrompt || '')}</textarea></label>
           <div class="grid gap-4 sm:grid-cols-2"><label class="block space-y-2"><span class="text-sm font-semibold">Reflection Interval</span><span class="block text-xs text-muted">Количество сообщений между циклами рефлексии</span><input id="setting-reflection" class="field" type="number" min="1" step="1" value="${escapeHtml(settings.reflectionInterval ?? 15)}"></label>
           <label class="block space-y-2"><span class="flex items-center justify-between text-sm font-semibold"><span>Vector Threshold</span><output id="vector-output" class="font-mono text-teal">${Number(settings.vectorThreshold ?? 0.7).toFixed(2)}</output></span><span class="block text-xs text-muted">Порог релевантности векторного поиска</span><input id="setting-vector" class="range mt-3 w-full" type="range" min="0" max="1" step="0.01" value="${escapeHtml(settings.vectorThreshold ?? 0.7)}"></label></div>
-          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"><div><label for="setting-internet" class="text-sm font-semibold">Доступ в интернет</label><p class="mt-1 text-xs text-muted">Разрешить агенту использовать поиск в интернете</p></div><label class="relative inline-flex cursor-pointer items-center"><input id="setting-internet" class="peer sr-only" type="checkbox" ${(settings.internetAccess ?? settings.internetEnabled) === true ? 'checked' : ''}><span class="h-6 w-11 rounded-full bg-raised transition peer-checked:bg-teal peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-teal"></span><span class="absolute left-1 top-1 h-4 w-4 rounded-full bg-white transition peer-checked:translate-x-5"></span><span class="sr-only">Доступ в интернет</span></label></div>
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"><div><label for="setting-internet" class="text-sm font-semibold">Доступ в интернет</label><p class="mt-1 text-xs text-muted">Разрешить агенту использовать поиск в интернете</p></div><label class="relative inline-flex cursor-pointer items-center"><input id="setting-internet" class="peer sr-only" type="checkbox" ${Boolean(settings.internetEnabled ?? settings.internetAccess) ? 'checked' : ''}><span class="h-6 w-11 rounded-full bg-raised transition peer-checked:bg-teal peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-teal"></span><span class="absolute left-1 top-1 h-4 w-4 rounded-full bg-white transition peer-checked:translate-x-5"></span><span class="sr-only">Доступ в интернет</span></label></div>
           <div class="grid gap-4 sm:grid-cols-2"><label class="block space-y-2"><span class="text-sm font-semibold">Макс. шагов агента (Max Iterations)</span><span class="block text-xs text-muted">Количество последовательных вызовов инструментов (1–5)</span><input id="setting-max-iterations" class="field" type="number" min="1" max="5" step="1" value="${escapeHtml(settings.maxIterations ?? settings.maxToolIterations ?? 3)}"></label>
           <div class="space-y-2"><label for="setting-tavily-key" class="block text-sm font-semibold">Tavily API Key</label><div class="flex gap-2"><div class="relative min-w-0 flex-1"><input id="setting-tavily-key" class="field pr-11" type="password" autocomplete="new-password" placeholder="Введите новый ключ"><button id="toggle-tavily-visibility" class="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted hover:text-teal" type="button" title="Показать ключ" aria-label="Показать ключ"><i data-lucide="eye" class="h-4 w-4"></i></button></div><button id="clear-tavily-key" class="shrink-0 rounded-lg border border-line px-3 text-xs font-bold text-muted transition hover:border-coral hover:text-coral" type="button">Очистить ключ</button></div><p id="tavily-key-status" class="text-xs ${(settings.hasTavilyKey || settings.tavilyApiKey) ? 'text-teal' : 'text-muted'}" aria-live="polite">${(settings.hasTavilyKey || settings.tavilyApiKey) ? 'Ключ задан' : 'Ключ не задан'}</p></div></div>
           <label class="block space-y-2"><span class="text-sm font-semibold">Новый Admin Secret</span><input id="setting-admin-secret" class="field" type="password" autocomplete="new-password" placeholder="Оставьте пустым, чтобы не менять"></label>
@@ -403,57 +402,60 @@
           byId('toggle-tavily-visibility').innerHTML = `<i data-lucide="${visible ? 'eye-off' : 'eye'}" class="h-4 w-4"></i>`;
           renderIcons();
         });
-        byId('clear-tavily-key').addEventListener('click', () => {
-          clearTavilyKey = !clearTavilyKey;
-          byId('setting-tavily-key').value = '';
-          byId('clear-tavily-key').textContent = clearTavilyKey ? 'Отменить очистку' : 'Очистить ключ';
-          byId('tavily-key-status').textContent = clearTavilyKey ? 'Сохранённый ключ будет удалён при сохранении' : ((getSettings().hasTavilyKey || getSettings().tavilyApiKey) ? 'Ключ задан' : 'Ключ не задан');
-          byId('tavily-key-status').className = `text-xs ${clearTavilyKey ? 'text-coral' : ((getSettings().hasTavilyKey || getSettings().tavilyApiKey) ? 'text-teal' : 'text-muted')}`;
-        });
-        byId('setting-tavily-key').addEventListener('input', (event) => {
-          if (!event.target.value || !clearTavilyKey) return;
-          clearTavilyKey = false;
-          byId('clear-tavily-key').textContent = 'Очистить ключ';
-          byId('tavily-key-status').textContent = (getSettings().hasTavilyKey || getSettings().tavilyApiKey) ? 'Ключ задан' : 'Ключ не задан';
-          byId('tavily-key-status').className = `text-xs ${(getSettings().hasTavilyKey || getSettings().tavilyApiKey) ? 'text-teal' : 'text-muted'}`;
-        });
+        byId('clear-tavily-key').addEventListener('click', () => saveSettings(null, { clearKey: true }));
         byId('settings-form').addEventListener('submit', saveSettings);
         byId('setup-form').addEventListener('submit', runSetupWizard);
       }
 
-      async function saveSettings(event) {
-        event.preventDefault();
+      async function saveSettings(event, { clearKey = false } = {}) {
+        event?.preventDefault();
         const button = byId('save-settings');
+        const clearButton = byId('clear-tavily-key');
         const newSecret = byId('setting-admin-secret').value;
+        const internetAccess = Boolean(byId('setting-internet').checked);
+        const maxIterations = Number(byId('setting-max-iterations').value);
         const settings = {
           systemPrompt: byId('setting-system-prompt').value,
           reflectionInterval: Number(byId('setting-reflection').value),
           vectorThreshold: Number(byId('setting-vector').value),
-          internetAccess: byId('setting-internet').checked,
-          maxIterations: Number(byId('setting-max-iterations').value),
+          internetAccess,
+          internetEnabled: internetAccess,
+          maxIterations,
+          maxToolIterations: maxIterations,
           adminSecret: newSecret
         };
         if (!Number.isInteger(settings.reflectionInterval) || settings.reflectionInterval < 1) return showToast('Reflection Interval должен быть целым числом больше нуля', 'error');
         if (!Number.isFinite(settings.vectorThreshold) || settings.vectorThreshold < 0 || settings.vectorThreshold > 1) return showToast('Vector Threshold должен быть от 0 до 1', 'error');
         if (!Number.isInteger(settings.maxIterations) || settings.maxIterations < 1 || settings.maxIterations > 5) return showToast('Макс. шагов агента должен быть целым числом от 1 до 5', 'error');
         const tavilyApiKey = byId('setting-tavily-key').value.trim();
-        if (tavilyApiKey) settings.tavilyApiKey = tavilyApiKey;
-        if (clearTavilyKey) settings.clearTavilyApiKey = true;
+        if (clearKey) {
+          settings.tavilyApiKey = '';
+          settings.clearTavilyKey = true;
+          settings.clearTavilyApiKey = true;
+        } else if (tavilyApiKey) settings.tavilyApiKey = tavilyApiKey;
         button.disabled = true;
         button.querySelector('span').textContent = 'Сохранение...';
+        if (clearKey) {
+          clearButton.disabled = true;
+          clearButton.textContent = 'Очистка...';
+        }
         try {
           const result = await apiRequest('/webhook/lyra-admin/settings', { method: 'POST', body: JSON.stringify(settings) });
-          if (result?.settings) state.data.bot_settings = obj(result.settings);
+          if (result?.settings) {
+            state.data.settings = obj(result.settings);
+            state.data.bot_settings = obj(result.settings);
+          }
+          try { await loadDashboard({ quiet: true, render: false }); }
+          catch (refreshError) { showToast(`Настройки сохранены, но dashboard не обновился: ${refreshError.message}`, 'error'); }
           const savedSettings = getSettings();
           byId('setting-system-prompt').value = savedSettings.systemPrompt ?? settings.systemPrompt;
           byId('setting-reflection').value = savedSettings.reflectionInterval ?? settings.reflectionInterval;
           byId('setting-vector').value = savedSettings.vectorThreshold ?? settings.vectorThreshold;
           byId('vector-output').value = Number(byId('setting-vector').value).toFixed(2);
           byId('vector-output').textContent = Number(byId('setting-vector').value).toFixed(2);
-          byId('setting-internet').checked = (savedSettings.internetAccess ?? savedSettings.internetEnabled) === true;
+          byId('setting-internet').checked = Boolean(savedSettings.internetEnabled ?? savedSettings.internetAccess);
           byId('setting-max-iterations').value = savedSettings.maxIterations ?? savedSettings.maxToolIterations ?? settings.maxIterations;
           byId('setting-tavily-key').value = '';
-          clearTavilyKey = false;
           byId('clear-tavily-key').textContent = 'Очистить ключ';
           byId('tavily-key-status').textContent = (savedSettings.hasTavilyKey || savedSettings.tavilyApiKey) ? 'Ключ задан' : 'Ключ не задан';
           byId('tavily-key-status').className = `text-xs ${(savedSettings.hasTavilyKey || savedSettings.tavilyApiKey) ? 'text-teal' : 'text-muted'}`;
@@ -462,9 +464,15 @@
             localStorage.setItem(STORAGE_SECRET, newSecret);
             byId('setting-admin-secret').value = '';
           }
-          showToast('Настройки Lyra сохранены');
+          if (clearKey) byId('tavily-key-status').textContent = (savedSettings.hasTavilyKey === true || Boolean(savedSettings.tavilyApiKey)) ? 'Ключ задан' : 'Ключ не задан';
+          showToast(clearKey ? 'Ключ Tavily очищен' : 'Настройки Lyra сохранены');
         } catch (error) { showToast(error.message, 'error'); }
-        finally { button.disabled = false; button.querySelector('span').textContent = 'Сохранить настройки'; }
+        finally {
+          button.disabled = false;
+          button.querySelector('span').textContent = 'Сохранить настройки';
+          clearButton.disabled = false;
+          clearButton.textContent = 'Очистить ключ';
+        }
       }
 
       const credentialDefinitions = [
